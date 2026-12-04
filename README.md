@@ -10,7 +10,7 @@ La connexion utilise TLS avec vérification de l'empreinte du certificat et une 
 
 ## État du projet
 
-Version initiale : l'association et le monitoring CPU/RAM sont implémentés. La découverte automatique, l'appairage par code et les modules audio, commandes, médias, IA et maintenance restent à développer. Le parcours sur tablette physique n'a pas encore été validé.
+Version initiale : l'association par QR code et le monitoring CPU/RAM sont implémentés. La découverte réseau et l'association par code sont ajoutées mais restent à valider sur une tablette physique. Les modules audio, commandes, médias, IA et maintenance restent à développer.
 
 ## Développement
 

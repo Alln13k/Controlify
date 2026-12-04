@@ -62,6 +62,11 @@ class ControlifyClient(context: Context) {
         val pairing = try { Pairing.parse(raw) } catch (e: Exception) { state = state.copy(error = e.message ?: "Code invalide"); return }
         connect(pairing, true)
     }
+    fun pairManual(pairing: Pairing, code: String) {
+        val normalized = code.filterNot { it == ' ' || it == '-' }
+        if (!normalized.matches(Regex("[0-9]{6}"))) { state = state.copy(error = "Saisissez les six chiffres affichés sur le PC."); return }
+        connect(pairing.copy(token = normalized), true)
+    }
     fun reconnectSaved() {
         val raw = prefs.getString("agent", null) ?: return
         try {

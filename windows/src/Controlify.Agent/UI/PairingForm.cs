@@ -159,7 +159,7 @@ internal sealed class PairingForm : ControlifyWindow
 
         using (var label = Theme.Body(9.5f))
         {
-            DrawCenteredText(g, "Code manuel : pas encore disponible sur Android", label, Theme.TextSecondary, new RectangleF(0, Dp(426), w, Dp(22)));
+            DrawCenteredText(g, "ou saisissez ce code sur la tablette", label, Theme.TextSecondary, new RectangleF(0, Dp(426), w, Dp(22)));
         }
 
         using (var code = Theme.Display(30f, FontStyle.Bold))
