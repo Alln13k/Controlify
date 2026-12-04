@@ -3,6 +3,7 @@ using Controlify.Agent.Platform;
 using Controlify.Core.Hosting;
 using Controlify.Core.Pairing;
 using Controlify.Modules.System;
+using Controlify.Modules.Audio;
 using Controlify.Protocol;
 using Controlify.Server;
 using Microsoft.Extensions.Logging;
@@ -44,7 +45,7 @@ internal sealed class AgentHost : IAsyncDisposable
         var runtime = AgentRuntime.Create(new AgentRuntimeOptions
         {
             Paths = paths,
-            Modules = [new SystemModule(new WindowsSystemMetricsProvider())],
+            Modules = [new SystemModule(new WindowsSystemMetricsProvider()), new AudioModule(new WindowsAudioController())],
             Protector = new DpapiSecretProtector(),
             LoggerFactory = loggerFactory,
             Version = typeof(AgentHost).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",

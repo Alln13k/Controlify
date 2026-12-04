@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Controlify.Core.Hosting;
 using Controlify.Modules.System;
+using Controlify.Modules.Audio;
 using Controlify.Protocol;
 using Controlify.Server;
 
@@ -20,7 +21,9 @@ public sealed class EndToEndTests : IAsyncLifetime
         _runtime = AgentRuntime.Create(new AgentRuntimeOptions
         {
             Paths = new AgentPaths(_dataDir),
-            Modules = [new SystemModule(SystemMetricsProviders.ForCurrentPlatform())],
+            Modules = OperatingSystem.IsWindows()
+                ? [new SystemModule(SystemMetricsProviders.ForCurrentPlatform()), new AudioModule(new WindowsAudioController())]
+                : [new SystemModule(SystemMetricsProviders.ForCurrentPlatform())],
             Settings = new AgentSettings { DisplayName = "TEST-PC" },
             Version = "test",
         });
@@ -67,6 +70,25 @@ public sealed class EndToEndTests : IAsyncLifetime
             ["deviceId"] = device.Id,
             ["sig"] = device.Sign(SignedPayloads.Auth(nonce, agentId, device.Id, fingerprint)),
         });
+    }
+
+    [Fact]
+    public async Task Audio_state_requires_auth_and_is_available_over_tls()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        await using var client = await ConnectAsync();
+        Assert.Equal(ErrorCodes.Unauthorized, (string?)(await client.CallAsync("audio.state"))["e"]!["code"]);
+        using var device = new TestDevice();
+        var window = _runtime.Pairing.Open();
+        Assert.True((bool)(await PairAsync(client, device, window.Token))["ok"]!);
+        var state = await client.CallAsync("audio.state");
+        Assert.True((bool)state["ok"]!, state.ToJsonString());
+        Assert.NotNull(state["r"]!["sessions"]);
+        var rejected = await client.CallAsync("audio.set", new JsonObject { ["target"] = "master", ["volume"] = 2.0 });
+        Assert.Equal(ErrorCodes.BadRequest, (string?)rejected["e"]!["code"]);
+        Assert.True((bool)(await client.CallAsync(Methods.Subscribe, new JsonObject { ["topic"] = "audio.state" }))["ok"]!);
+        var update = await client.NextEventAsync("audio.state");
+        Assert.NotNull(update["d"]!["sessions"]);
     }
 
     [Fact]

@@ -26,7 +26,9 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
-data class ClientState(val status: String = "Prêt à associer", val connected: Boolean = false, val name: String = "", val cpu: Double? = null, val used: Long? = null, val total: Long? = null, val error: String? = null)
+data class AudioChannel(val id: String, val name: String, val volume: Float, val mute: Boolean)
+data class AudioState(val master: AudioChannel?, val microphone: AudioChannel?, val sessions: List<AudioChannel>)
+data class ClientState(val status: String = "Prêt à associer", val connected: Boolean = false, val name: String = "", val cpu: Double? = null, val used: Long? = null, val total: Long? = null, val error: String? = null, val audioAvailable: Boolean = false, val audio: AudioState? = null, val os: String? = null, val cpuName: String? = null, val cores: Int? = null, val uptime: Long? = null, val cpuHistory: List<Double?> = emptyList())
 
 /** Foreground connection. Pairing secrets are never persisted; the private key stays in Android Keystore. */
 class ControlifyClient(context: Context) {
@@ -39,6 +41,9 @@ class ControlifyClient(context: Context) {
     private var transport: OkHttpClient? = null
     private var generation = 0
     private var hostIndex = 0
+    private var commandId = 0L
+    var resources by mutableStateOf<String?>(null)
+        private set
     var state by mutableStateOf(ClientState())
         private set
 
@@ -62,6 +67,27 @@ class ControlifyClient(context: Context) {
         val pairing = try { Pairing.parse(raw) } catch (e: Exception) { state = state.copy(error = e.message ?: "Code invalide"); return }
         connect(pairing, true)
     }
+    fun setAudio(target: String, channel: AudioChannel, volume: Float? = null, mute: Boolean? = null) {
+        if (!state.connected || !state.audioAvailable) return
+        val params = JSONObject().put("target", target)
+        if (target == "session") params.put("sessionId", channel.id)
+        volume?.let { params.put("volume", it.toDouble()) }
+        mute?.let { params.put("mute", it) }
+        try { socket?.let { send(it, "command-${++commandId}", "audio.set", params) } }
+        catch (_: Exception) { state = state.copy(error = "Commande audio non envoyée") }
+    }
+
+    private fun parseAudio(data: JSONObject): AudioState {
+        fun channel(value: JSONObject?, id: String): AudioChannel? {
+            value ?: return null
+            val volume = (value.opt("volume") as? Number)?.toFloat() ?: return null
+            if (!volume.isFinite() || volume !in 0f..1f || value.opt("mute") !is Boolean) return null
+            return AudioChannel(value.optString("id", id), value.optString("name", "Audio"), volume, value.getBoolean("mute"))
+        }
+        val sessions = data.optJSONArray("sessions")
+        return AudioState(channel(data.optJSONObject("master"), "master"), channel(data.optJSONObject("microphone"), "microphone"),
+            (0 until (sessions?.length() ?: 0)).mapNotNull { channel(sessions?.optJSONObject(it), "") })
+    }
     fun pairManual(pairing: Pairing, code: String) {
         val normalized = code.filterNot { it == ' ' || it == '-' }
         if (!normalized.matches(Regex("[0-9]{6}"))) { state = state.copy(error = "Saisissez les six chiffres affichés sur le PC."); return }
@@ -76,6 +102,7 @@ class ControlifyClient(context: Context) {
         } catch (_: Exception) { state = ClientState(error = "Appairage enregistré invalide") }
     }
     fun forget() {
+        resources = null
         generation++
         socket?.cancel(); socket = null
         transport?.dispatcher?.executorService?.shutdown(); transport = null
@@ -85,6 +112,7 @@ class ControlifyClient(context: Context) {
     fun stop() { generation++; socket?.cancel(); socket = null; transport?.dispatcher?.executorService?.shutdown(); transport = null }
 
     private fun connect(pairing: Pairing, initial: Boolean) {
+        resources = null
         generation++
         socket?.cancel()
         transport?.dispatcher?.executorService?.shutdown()
@@ -139,16 +167,40 @@ class ControlifyClient(context: Context) {
                                 prefs.edit().putString("agent", JSONObject().put("id", pairing.agentId).put("name", pairing.name).put("hosts", hosts).put("port", pairing.port).put("fp", pairing.fingerprint).toString()).apply()
                             }
                             send(webSocket, "metrics", "sub", JSONObject().put("topic", "system.metrics").put("intervalMs", 1000))
-                            post(current) { state = ClientState(status = "Connecté", connected = true, name = pairing.name) }
+                            val modules = msg.getJSONObject("r").getJSONObject("capabilities").getJSONArray("modules")
+                            val hasAudio = (0 until modules.length()).any { modules.getJSONObject(it).optString("id") == "audio" }
+                            post(current) { state = ClientState(status = "Connecté", connected = true, name = pairing.name, audioAvailable = hasAudio) }
+                            send(webSocket, "info", "system.info", JSONObject())
+                            if (hasAudio) send(webSocket, "audio-sub", "sub", JSONObject().put("topic", "audio.state"))
+                            val hasResources = (0 until modules.length()).any { i ->
+                                val topics = modules.getJSONObject(i).optJSONArray("topics")
+                                (0 until (topics?.length() ?: 0)).any { topics?.optString(it) == "system.resources" }
+                            }
+                            if (hasResources) send(webSocket, "resources-sub", "sub", JSONObject().put("topic", "system.resources"))
                         } else if (msg.optString("id") == "metrics" && !msg.optBoolean("ok")) {
                             post(current) { state = state.copy(error = "Métriques indisponibles sur ce PC") }
+                        } else if (msg.optString("id") == "info" && msg.optBoolean("ok")) {
+                            val info = msg.getJSONObject("r")
+                            post(current) { state = state.copy(os = info.optString("os"), cpuName = if (info.isNull("cpuName")) null else info.optString("cpuName"), cores = info.optInt("logicalCores"), uptime = info.optLong("uptimeSeconds")) }
+                        } else if (msg.optString("id").startsWith("command-") || msg.optString("id") == "audio-sub") {
+                            if (!msg.optBoolean("ok")) post(current) { state = state.copy(error = msg.optJSONObject("e")?.optString("msg") ?: "Commande refusée") }
+                            else if (msg.optString("id").startsWith("command-")) {
+                                val audio = parseAudio(msg.getJSONObject("r"))
+                                post(current) { state = state.copy(audio = audio, error = null) }
+                            }
                         }
                         "evt" -> if (authenticated && msg.optString("topic") == "system.metrics") {
                             val data = msg.getJSONObject("d"); val memory = data.optJSONObject("memory")
                             val cpu = (data.opt("cpuPercent") as? Number)?.toDouble()?.takeIf { it.isFinite() && it in 0.0..100.0 }
                             val used = (memory?.opt("usedBytes") as? Number)?.toLong()?.takeIf { it >= 0 }
                             val total = (memory?.opt("totalBytes") as? Number)?.toLong()?.takeIf { it > 0 }
-                            post(current) { state = state.copy(cpu = cpu, used = used, total = total) }
+                            post(current) { state = state.copy(cpu = cpu, used = used, total = total, cpuHistory = (state.cpuHistory + cpu).takeLast(60)) }
+                        } else if (authenticated && msg.optString("topic") == "audio.state") {
+                            val audio = parseAudio(msg.getJSONObject("d"))
+                            post(current) { state = state.copy(audio = audio) }
+                        } else if (authenticated && msg.optString("topic") == "system.resources") {
+                            val data = msg.getJSONObject("d").toString()
+                            post(current) { resources = data }
                         }
                     }
                 } catch (e: Exception) {

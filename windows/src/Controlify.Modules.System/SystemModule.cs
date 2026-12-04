@@ -17,6 +17,8 @@ public sealed class SystemModule(ISystemMetricsProvider provider) : IAgentModule
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Method(InfoMethod, (_, _) => ValueTask.FromResult<JsonNode?>(DescribeInfo()));
+        builder.Method("system.resources", (_, _) => ValueTask.FromResult<JsonNode?>(ResourceSnapshot.Read()));
+        builder.Topic("system.resources", TopicOptions.Every(TimeSpan.FromSeconds(5)), _ => ValueTask.FromResult<JsonNode?>(ResourceSnapshot.Read()));
         builder.Topic(MetricsTopic, TopicOptions.Every(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(500)), _ =>
         {
             var cpu = provider.SampleCpuPercent();

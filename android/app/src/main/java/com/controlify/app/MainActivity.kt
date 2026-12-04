@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ControlifyScreen(client: ControlifyClient) {
     val state = client.state
+    var page by remember { mutableStateOf("Accueil") }
     var code by remember { mutableStateOf("") }
     var manualCode by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Pairing?>(null) }
@@ -67,6 +68,14 @@ private fun ControlifyScreen(client: ControlifyClient) {
                         Text("Votre espace\nde contrôle", color = Ink, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Light)
                         Spacer(Modifier.height(16.dp))
                         Text("Connecté à votre PC,\nen toute simplicité.", color = Muted, lineHeight = 22.sp)
+                        if (state.connected) {
+                            Spacer(Modifier.height(24.dp))
+                            listOf("Accueil", "Audio", "Monitoring PC", "Paramètres").forEach { label ->
+                                TextButton(onClick = { page = label }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(label, color = if (page == label) Ink else Muted, fontWeight = if (page == label) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
                     }
                     Text("RÉSEAU LOCAL  ·  PRIVÉ", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
                 }
@@ -76,14 +85,28 @@ private fun ControlifyScreen(client: ControlifyClient) {
                     Text(state.status, color = if (state.connected) Accent else Muted)
                     Spacer(Modifier.height(22.dp))
                     if (state.connected) {
+                        if (page == "Audio") {
+                            AudioScreen(client)
+                        } else if (page == "Paramètres") {
+                            Text("Connexion locale chiffrée", color = Ink, fontSize = 22.sp)
+                            Text("La dissociation efface la connexion de cette tablette. Révoquez son autorisation dans le client PC si nécessaire.", color = Muted)
+                            TextButton(onClick = client::forget) { Text("Dissocier cette tablette") }
+                        } else {
+                        Text(page, color = Muted, fontSize = 14.sp)
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
                             MetricCard("PROCESSEUR", state.cpu?.let { String.format(Locale.getDefault(), "%.1f %%", it) } ?: "Indisponible", "Utilisation actuelle", Modifier.weight(1f))
                             val memory = if (state.used != null && state.total != null && state.total > 0) String.format(Locale.getDefault(), "%.1f / %.1f Go", state.used / 1073741824.0, state.total / 1073741824.0) else "Indisponible"
                             MetricCard("MÉMOIRE", memory, "Mémoire physique", Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(18.dp))
+                        if (page == "Monitoring PC") { CpuHistory(state.cpuHistory); ResourceScreen(client.resources) }
+                        Text(state.cpuName ?: "Processeur : indisponible", color = Ink)
+                        Text("${state.cores ?: "—"} cœurs logiques · ${state.os ?: "Système indisponible"}", color = Muted)
+                        state.uptime?.let { Text("Temps de fonctionnement à la connexion : ${it / 3600} h ${(it % 3600) / 60} min", color = Muted) }
+                        if (page == "Accueil" && state.audioAvailable) TextButton(onClick = { page = "Audio" }) { Text("Ouvrir le mixeur audio") }
                         state.error?.let { Text(it, color = Color(0xFFFFB4AB)) }
-                        TextButton(onClick = client::forget) { Text("Dissocier cette tablette") }
+                        }
                     } else {
                         Surface(shape = RoundedCornerShape(24.dp), color = Color(0xA72A354A), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(24.dp)) {

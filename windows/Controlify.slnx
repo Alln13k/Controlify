@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Controlify.Agent/Controlify.Agent.csproj" />
     <Project Path="src/Controlify.Core/Controlify.Core.csproj" />
+    <Project Path="src/Controlify.Modules.Audio/Controlify.Modules.Audio.csproj" />
     <Project Path="src/Controlify.Modules.System/Controlify.Modules.System.csproj" />
     <Project Path="src/Controlify.Protocol/Controlify.Protocol.csproj" />
     <Project Path="src/Controlify.Server/Controlify.Server.csproj" />

@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Controlify.Server\Controlify.Server.csproj" />
     <ProjectReference Include="..\Controlify.Modules.System\Controlify.Modules.System.csproj" />
+    <ProjectReference Include="..\Controlify.Modules.Audio\Controlify.Modules.Audio.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.8.1" />

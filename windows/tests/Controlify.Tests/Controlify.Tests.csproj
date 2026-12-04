@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Controlify.Server\Controlify.Server.csproj" />
     <ProjectReference Include="..\..\src\Controlify.Modules.System\Controlify.Modules.System.csproj" />
+    <ProjectReference Include="..\..\src\Controlify.Modules.Audio\Controlify.Modules.Audio.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\protocol\fixtures\**\*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />

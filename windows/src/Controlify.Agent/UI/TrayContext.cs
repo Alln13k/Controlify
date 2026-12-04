@@ -14,6 +14,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly Control _dispatcher;
     private PairingForm? _pairing;
     private DevicesForm? _devices;
+    private DashboardForm? _dashboard;
 
     public TrayContext(AgentHost host, bool showTray, bool openPairing)
     {
@@ -34,14 +35,7 @@ internal sealed class TrayContext : ApplicationContext
             {
                 if (e.Button == MouseButtons.Left)
                 {
-                    if (_host.Runtime.Devices.All.Count == 0)
-                    {
-                        ShowPairing();
-                    }
-                    else
-                    {
-                        ShowDevices();
-                    }
+                    ShowDashboard();
                 }
             };
             _host.Runtime.Sessions.Changed += (_, _) => Post(UpdateStatus);
@@ -52,6 +46,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             ShowPairing();
         }
+        else if (showTray) ShowDashboard();
     }
 
     public static TrayContext? Current { get; private set; }
@@ -94,6 +89,7 @@ internal sealed class TrayContext : ApplicationContext
         [
             header,
             _status,
+            new ToolStripMenuItem("Ouvrir Controlify", null, (_, _) => ShowDashboard()),
             new ToolStripSeparator(),
             new ToolStripMenuItem("Associer une tablette…", null, (_, _) => ShowPairing()),
             new ToolStripMenuItem("Appareils associés…", null, (_, _) => ShowDevices()),
@@ -135,6 +131,14 @@ internal sealed class TrayContext : ApplicationContext
         _pairing.Activate();
     }
 
+    public void ShowDashboard()
+    {
+        if (_dashboard is null || _dashboard.IsDisposed) _dashboard = new DashboardForm(_host);
+        _dashboard.Show();
+        if (_dashboard.WindowState == FormWindowState.Minimized) _dashboard.WindowState = FormWindowState.Normal;
+        _dashboard.Activate();
+    }
+
     public void ShowDevices()
     {
         if (_devices is { IsDisposed: false })
@@ -173,6 +177,7 @@ internal sealed class TrayContext : ApplicationContext
 
         _pairing?.Close();
         _devices?.Close();
+        _dashboard?.Close();
         _dispatcher.Dispose();
         base.ExitThreadCore();
     }

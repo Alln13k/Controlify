@@ -114,6 +114,28 @@ Service `_controlify._tcp`, instance name = PC name, TXT:
 `id=<agentId>`, `v=1`, `fp=<fingerprint>`. TXT data is a hint only: trust
 always comes from the fingerprint pinned at pairing.
 
+## Audio module (additive, v1)
+
+The optional `audio` capability advertises methods `audio.state` and `audio.set`,
+and topic `audio.state` (1000 ms). `audio.state` returns
+`{master:Channel|null,microphone:Channel|null,sessions:[Channel]}` where
+`Channel = {name,volume:0..1,mute:boolean}`; sessions also have an opaque `id`.
+An unavailable endpoint is null. Sessions refer to the current default multimedia output.
+
+`audio.set` accepts `{target:"master"|"microphone"|"session",sessionId?,volume?,mute?}`.
+At least one change is required. `sessionId` is required for a session; clients must
+use the exact current identifier. Volume is a finite number between 0 and 1 and
+mute is a boolean. Invalid inputs return `bad_request`; disappeared devices or
+sessions return `unavailable`. Commands require authentication through the existing dispatcher.
+The result is the current full audio state. The topic reflects changes made in Windows.
+
+## Resource monitoring (additive)
+
+Authenticated `system.resources` returns `{drives:[{name,totalBytes,availableBytes}],processes:[{id,name,workingSetBytes}]}`.
+Topic `system.resources` sends the same data every 5 seconds while subscribed.
+Only ready fixed drives are returned; inaccessible entries are omitted. Processes
+are the top 12 by resident memory, read-only. CPU per process is not measured.
+
 ## Versioning
 
 `v` in `hello` is the protocol major. Additive changes (new methods, topics,

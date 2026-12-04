@@ -10,7 +10,9 @@ La connexion utilise TLS avec vérification de l'empreinte du certificat et une 
 
 ## État du projet
 
-Version initiale : l'association par QR code et le monitoring CPU/RAM sont implémentés. La découverte réseau et l'association par code sont ajoutées mais restent à valider sur une tablette physique. Les modules audio, commandes, médias, IA et maintenance restent à développer.
+Version initiale : association par QR code, monitoring CPU/RAM, navigation principale Windows/Android et mixeur audio tactile (volume général, microphone et sessions par application). Les états audio sont collectés avec Windows Core Audio via NAudio et synchronisés chaque seconde. L'onglet Monitoring Android conserve les 60 dernières mesures CPU. La découverte réseau et l'association par code restent à valider sur une tablette physique.
+
+La sélection des périphériques par défaut, le Stream Deck, les médias, l'IA, la maintenance et la mise à jour automatique restent à développer. Le panneau Audio Windows ouvre le mixeur natif pour la modification locale ; les curseurs intégrés sont pour l'instant disponibles sur Android. La nouvelle interface est une première base, pas encore l'ensemble des finitions visuelles prévues.
 
 ## Développement
 
