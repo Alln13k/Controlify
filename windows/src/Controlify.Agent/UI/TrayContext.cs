@@ -11,7 +11,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly AgentHost _host;
     private readonly NotifyIcon? _tray;
     private readonly ToolStripMenuItem _status = new() { Enabled = false };
-    private readonly SynchronizationContext _ui;
+    private readonly Control _dispatcher;
     private PairingForm? _pairing;
     private DevicesForm? _devices;
 
@@ -19,7 +19,8 @@ internal sealed class TrayContext : ApplicationContext
     {
         _host = host;
         Current = this;
-        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _dispatcher = new Control();
+        _ = _dispatcher.Handle;
 
         if (showTray)
         {
@@ -43,7 +44,7 @@ internal sealed class TrayContext : ApplicationContext
                     }
                 }
             };
-            _host.Runtime.Sessions.Changed += (_, _) => _ui.Post(_ => UpdateStatus(), null);
+            _host.Runtime.Sessions.Changed += (_, _) => Post(UpdateStatus);
             UpdateStatus();
         }
 
@@ -148,7 +149,14 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     /// <summary>Thread-safe entry for signals coming from another process (e.g. <c>--pair</c>).</summary>
-    public void Post(Action action) => _ui.Post(_ => action(), null);
+    public void Post(Action action)
+    {
+        if (!_dispatcher.IsDisposed && _dispatcher.IsHandleCreated)
+        {
+            try { _dispatcher.BeginInvoke(action); }
+            catch (InvalidOperationException) { }
+        }
+    }
 
     private void OpenLogs()
     {
@@ -165,6 +173,7 @@ internal sealed class TrayContext : ApplicationContext
 
         _pairing?.Close();
         _devices?.Close();
+        _dispatcher.Dispose();
         base.ExitThreadCore();
     }
 
