@@ -12,7 +12,9 @@ La connexion utilise TLS avec vérification de l'empreinte du certificat et une 
 
 Version initiale : association par QR code, monitoring CPU/RAM, navigation principale Windows/Android et mixeur audio tactile (volume général, microphone et sessions par application). Les états audio sont collectés avec Windows Core Audio via NAudio et synchronisés chaque seconde. L'onglet Monitoring Android conserve les 60 dernières mesures CPU. La découverte réseau et l'association par code restent à valider sur une tablette physique.
 
-La sélection des périphériques par défaut, le Stream Deck, les médias, l'IA, la maintenance et la mise à jour automatique restent à développer. Le panneau Audio Windows ouvre le mixeur natif pour la modification locale ; les curseurs intégrés sont pour l'instant disponibles sur Android. La nouvelle interface est une première base, pas encore l'ensemble des finitions visuelles prévues.
+La version 1.0.0 reconstruit les interfaces Windows et Android autour d'une palette graphite/argent et de composants communs par plateforme. Le mixeur Windows possède désormais ses propres faders, utilisables à la souris ou avec les flèches et la touche espace. Android propose un accueil avec commandes audio rapides, un mixeur par applications, le monitoring et une confirmation avant dissociation.
+
+La sélection des périphériques par défaut, le Stream Deck, les médias, l'IA, la maintenance et la mise à jour automatique restent à développer. Leurs entrées de navigation affichent explicitement un état indisponible. Le numéro 1.0.0 correspond à cette livraison d'interface et ne signifie pas que tous les modules du cahier des charges sont terminés.
 
 ## Développement
 

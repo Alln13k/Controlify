@@ -24,6 +24,8 @@ internal sealed class PillButton : Control
         Cursor = Cursors.Hand;
         Font = Theme.Body(10f, FontStyle.Bold);
         Height = 40;
+        TabStop = true;
+        AccessibleRole = AccessibleRole.PushButton;
     }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -65,14 +67,20 @@ internal sealed class PillButton : Control
             g.FillPath(sheen, path);
         }
 
-        using (var stroke = new Pen(Theme.Stroke, 1f))
+        using (var stroke = new Pen(Focused ? Theme.Accent : Theme.Stroke, 1f))
         {
             g.DrawPath(stroke, path);
         }
 
-        var color = Style == PillStyle.Danger ? Theme.Danger : Theme.Text;
+        var color = Style == PillStyle.Danger ? Theme.Danger : Style == PillStyle.Primary ? Theme.Background : Theme.Text;
         using var brush = new SolidBrush(color);
         using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         g.DrawString(Text, Font, brush, r, format);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode is Keys.Space or Keys.Enter) { OnClick(EventArgs.Empty); e.Handled = true; }
     }
 }

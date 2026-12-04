@@ -19,6 +19,7 @@ internal static class Program
     private const string InstanceMutex = @"Local\Controlify.Agent";
     private const string StopEvent = @"Local\Controlify.Agent.Stop";
     private const string PairEvent = @"Local\Controlify.Agent.Pair";
+    private const string OpenEvent = @"Local\Controlify.Agent.Open";
 
     [STAThread]
     private static int Main(string[] args)
@@ -32,9 +33,14 @@ internal static class Program
         using var mutex = new Mutex(true, InstanceMutex, out var firstInstance);
         if (!firstInstance)
         {
-            Signal(PairEvent); // Second launch = the user wants to pair: bring the pairing window up.
+            Signal(pair ? PairEvent : OpenEvent);
             return 0;
         }
+
+        // Create signals before server startup so a second launch can queue activation.
+        using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, StopEvent);
+        using var pairSignal = new EventWaitHandle(false, EventResetMode.AutoReset, PairEvent);
+        using var openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenEvent);
 
         ApplicationConfiguration.Initialize();
 
@@ -53,26 +59,24 @@ internal static class Program
 
         var showTray = host.Runtime.Settings.ShowTrayIcon && !args.Contains("--no-tray");
         using var context = new TrayContext(host, showTray, pair);
-        using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, StopEvent);
-        using var pairSignal = new EventWaitHandle(false, EventResetMode.AutoReset, PairEvent);
         using var quit = new ManualResetEvent(false);
         var watcher = new Thread(() =>
         {
             while (true)
             {
-                var index = WaitHandle.WaitAny([stop, pairSignal, quit]);
+                var index = WaitHandle.WaitAny([stop, pairSignal, openSignal, quit]);
                 if (index == 0)
                 {
                     context.Post(context.ExitThread);
                     return;
                 }
 
-                if (index == 2)
+                if (index == 3)
                 {
                     return;
                 }
 
-                context.Post(context.ShowPairing);
+                context.Post(index == 1 ? context.ShowPairing : context.ShowDashboard);
             }
         }) { IsBackground = true, Name = "Controlify signals" };
         watcher.Start();

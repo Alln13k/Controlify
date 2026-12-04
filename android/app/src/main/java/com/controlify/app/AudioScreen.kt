@@ -1,58 +1,79 @@
 package com.controlify.app
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 @Composable
 fun AudioScreen(client: ControlifyClient) {
     val state = client.state
-    Text("Audio", fontSize = 28.sp, color = Color(0xFFE8EBF0), fontWeight = FontWeight.Light)
-    Text("Les changements sont synchronisés avec Windows.", color = Color(0xFF858F9D))
-    Spacer(Modifier.height(18.dp))
-    if (!state.audioAvailable) Text("Ce PC ne propose pas encore le module audio. Mettez l’agent à jour.")
-    else {
-        val audio = state.audio
-        if (audio == null) Text("Chargement du mixeur…")
-        else {
-            audio.master?.let { AudioChannelCard("Sortie · ${it.name}", it, { v -> client.setAudio("master", it, volume = v) }, { m -> client.setAudio("master", it, mute = m) }) }
-                ?: Text("Sortie audio indisponible")
+    PageHeading("Le son, à votre mesure.", "Volumes Windows synchronisés · Une application, un réglage.")
+    if (!state.audioAvailable) {
+        StudioPanel(Modifier.fillMaxWidth()) { Text("Module audio indisponible sur cet agent."); Text("Installez la même version sur le PC et la tablette.", color = Studio.Muted) }
+        return
+    }
+    val audio = state.audio
+    if (audio == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Chargement du mixeur…"); return }
+    StudioPanel(Modifier.fillMaxWidth()) {
+        Eyebrow("Sortie principale")
+        audio.master?.let { channel ->
             Spacer(Modifier.height(12.dp))
-            audio.microphone?.let { AudioChannelCard("Microphone · ${it.name}", it, { v -> client.setAudio("microphone", it, volume = v) }, { m -> client.setAudio("microphone", it, mute = m) }) }
-                ?: Text("Microphone indisponible")
-            Spacer(Modifier.height(20.dp))
-            Text("APPLICATIONS", color = Color(0xFF858F9D), letterSpacing = 2.sp, fontSize = 12.sp)
-            if (audio.sessions.isEmpty()) Text("Aucune session audio disponible", color = Color(0xFF858F9D))
-            audio.sessions.forEach { channel ->
+            Text(channel.name, fontSize = 24.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(12.dp))
+            ChannelSlider(channel, { client.setAudio("master", channel, volume = it) }, { client.setAudio("master", channel, mute = it) })
+        } ?: Text("Aucune sortie audio disponible", color = Studio.Muted)
+    }
+    Spacer(Modifier.height(14.dp))
+    StudioPanel(Modifier.fillMaxWidth()) {
+        Eyebrow("Microphone")
+        audio.microphone?.let { channel ->
+            Text(channel.name, fontSize = 18.sp)
+            ChannelSlider(channel, { client.setAudio("microphone", channel, volume = it) }, { client.setAudio("microphone", channel, mute = it) })
+        } ?: Text("Aucun microphone disponible", color = Studio.Muted)
+    }
+    Spacer(Modifier.height(28.dp)); Eyebrow("Sessions d’applications"); Spacer(Modifier.height(14.dp))
+    if (audio.sessions.isEmpty()) Text("Les applications apparaîtront ici lorsqu’une session audio sera ouverte.", color = Studio.Muted)
+    val columns = if (LocalConfiguration.current.screenWidthDp >= 840) 2 else 1
+    audio.sessions.chunked(columns).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            row.forEach { channel ->
                 key(channel.id) {
-                    Spacer(Modifier.height(10.dp))
-                    AudioChannelCard(channel.name, channel, { v -> client.setAudio("session", channel, volume = v) }, { m -> client.setAudio("session", channel, mute = m) })
+                    StudioPanel(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = CircleShape, color = Studio.Raised) { Text(channel.name.take(1).uppercase(), modifier = Modifier.padding(12.dp), color = Studio.Accent) }
+                            Spacer(Modifier.width(10.dp)); Text(channel.name, modifier = Modifier.weight(1f), maxLines = 2, fontWeight = FontWeight.Medium)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        ChannelSlider(channel, { client.setAudio("session", channel, volume = it) }, { client.setAudio("session", channel, mute = it) })
+                    }
                 }
             }
+            if (row.size < columns) Spacer(Modifier.weight(1f))
         }
-        state.error?.let { Text(it, color = Color(0xFFFFB4AB)) }
+        Spacer(Modifier.height(14.dp))
     }
 }
 
 @Composable
-private fun AudioChannelCard(title: String, channel: AudioChannel, setVolume: (Float) -> Unit, setMute: (Boolean) -> Unit) {
+fun ChannelSlider(channel: AudioChannel, setVolume: (Float) -> Unit, setMute: (Boolean) -> Unit) {
     var volume by remember(channel.id) { mutableFloatStateOf(channel.volume) }
     var dragging by remember(channel.id) { mutableStateOf(false) }
-    LaunchedEffect(channel.volume, dragging) { if (!dragging) volume = channel.volume }
-    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xB3151A20), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(title, modifier = Modifier.weight(1f), color = Color(0xFFE8EBF0))
-                Text("${(volume * 100).toInt()} %", color = Color(0xFFB4C7F9))
-            }
-            Slider(value = volume, onValueChange = { dragging = true; volume = it }, onValueChangeFinished = { setVolume(volume); dragging = false })
-            TextButton(onClick = { setMute(!channel.mute) }) { Text(if (channel.mute) "Réactiver le son" else "Couper le son") }
-        }
+    var pending by remember(channel.id) { mutableStateOf(false) }
+    LaunchedEffect(channel.volume, dragging) { if (!dragging && !pending) volume = channel.volume }
+    LaunchedEffect(pending) { if (pending) { delay(1200); pending = false; if (!dragging) volume = channel.volume } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${(volume * 100).toInt()}", fontSize = 32.sp, fontWeight = FontWeight.Light)
+        Text(" %", color = Studio.Muted)
+        Spacer(Modifier.weight(1f))
+        FilterChip(selected = channel.mute, onClick = { setMute(!channel.mute) }, label = { Text(if (channel.mute) "Réactiver" else "Couper le son") })
     }
+    Slider(value = volume, onValueChange = { dragging = true; pending = false; volume = it }, onValueChangeFinished = { setVolume(volume); pending = true; dragging = false }, modifier = Modifier.height(48.dp))
 }

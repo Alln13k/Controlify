@@ -7,8 +7,8 @@ plugins {
 android {
     namespace = "com.controlify.app"
     compileSdk = 35
-    defaultConfig { applicationId = "com.controlify.app"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4.0-alpha" }
-    buildFeatures { compose = true }
+    defaultConfig { applicationId = "com.controlify.app"; minSdk = 26; targetSdk = 35; versionCode = 100; versionName = "1.0.0" }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

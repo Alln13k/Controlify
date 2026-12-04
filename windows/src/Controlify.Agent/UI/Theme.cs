@@ -7,15 +7,15 @@ namespace Controlify.Agent.UI;
 /// <summary>Controlify design tokens for the (small) Windows surface. Mirrors the Android palette.</summary>
 internal static partial class Theme
 {
-    public static readonly Color Background = Color.FromArgb(11, 12, 16);
-    public static readonly Color BackgroundTop = Color.FromArgb(22, 24, 34);
-    public static readonly Color Surface = Color.FromArgb(24, 25, 32);
-    public static readonly Color SurfaceHigh = Color.FromArgb(36, 38, 48);
+    public static readonly Color Background = Color.FromArgb(9, 11, 14);
+    public static readonly Color BackgroundTop = Color.FromArgb(14, 17, 22);
+    public static readonly Color Surface = Color.FromArgb(20, 25, 32);
+    public static readonly Color SurfaceHigh = Color.FromArgb(27, 34, 43);
     public static readonly Color Stroke = Color.FromArgb(28, 255, 255, 255);
     public static readonly Color Text = Color.FromArgb(245, 245, 247);
-    public static readonly Color TextSecondary = Color.FromArgb(150, 152, 166);
-    public static readonly Color Accent = Color.FromArgb(94, 124, 255);
-    public static readonly Color AccentEnd = Color.FromArgb(162, 108, 255);
+    public static readonly Color TextSecondary = Color.FromArgb(146, 155, 168);
+    public static readonly Color Accent = Color.FromArgb(184, 203, 223);
+    public static readonly Color AccentEnd = Color.FromArgb(145, 163, 183);
     public static readonly Color Success = Color.FromArgb(52, 211, 153);
     public static readonly Color Danger = Color.FromArgb(255, 99, 99);
 
