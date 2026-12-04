@@ -159,7 +159,7 @@ internal sealed class PairingForm : ControlifyWindow
 
         using (var label = Theme.Body(9.5f))
         {
-            DrawCenteredText(g, "ou saisissez ce code", label, Theme.TextSecondary, new RectangleF(0, Dp(426), w, Dp(22)));
+            DrawCenteredText(g, "Code manuel : pas encore disponible sur Android", label, Theme.TextSecondary, new RectangleF(0, Dp(426), w, Dp(22)));
         }
 
         using (var code = Theme.Display(30f, FontStyle.Bold))
@@ -205,10 +205,7 @@ internal sealed class PairingForm : ControlifyWindow
                     continue;
                 }
 
-                var r = new RectangleF(inner.X + x * cell, inner.Y + y * cell, cell, cell);
-                r.Inflate(-cell * 0.06f, -cell * 0.06f);
-                using var dot = Theme.RoundedRect(r, cell * 0.32f);
-                g.FillPath(dark, dot);
+                g.FillRectangle(dark, inner.X + x * cell, inner.Y + y * cell, cell + 0.5f, cell + 0.5f);
             }
         }
     }

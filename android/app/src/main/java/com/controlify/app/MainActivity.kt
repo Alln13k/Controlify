@@ -84,10 +84,10 @@ private fun ControlifyScreen(client: ControlifyClient) {
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Button(onClick = { scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scannez le code affiché sur votre PC").setBeepEnabled(false).setOrientationLocked(false)) }) { Text("Scanner le QR code") }
-                                    Text("ou coller le lien", color = Muted)
+                                    Text("ou coller le lien complet", color = Muted)
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Lien d’association") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Lien d’association (pas le code à 6 chiffres)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 TextButton(onClick = { client.pair(code) }, enabled = code.isNotBlank()) { Text("Associer") }
                                 state.error?.let { Text(it, color = Color(0xFFFFB4AB)) }
                             }
