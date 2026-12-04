@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>0.1.0</Version>
+    <Company>Controlify</Company>
+    <Product>Controlify</Product>
+    <Copyright>© 2026 Controlify</Copyright>
+    <!-- CA1848/CA1873: logging volume is low, plain logger calls stay readable. CA2007: no sync context in libraries that matters here. -->
+    <NoWarn>$(NoWarn);CA1848;CA1873;CA2007</NoWarn>
+  </PropertyGroup>
+</Project>

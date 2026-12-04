@@ -1,0 +1,13 @@
+{
+  "nonce": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA",
+  "agentId": "6f1c2a9e-4b7d-4c1e-9a52-1d3b7e8f0a21",
+  "deviceId": "a3f0c8f2-1111-4c22-8d33-0123456789ab",
+  "fingerprint": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "secret": "482913",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvXxzuIsum0ztpiAistqL4TGTpbVu3Cbn33hC4kzQtesGBa2nvag6xqK4DX4xQED6R_8WuDushc7bAURRu3znGg",
+  "authPayload": "controlify-auth-v1\nq83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA\n6f1c2a9e-4b7d-4c1e-9a52-1d3b7e8f0a21\na3f0c8f2-1111-4c22-8d33-0123456789ab\n9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "authSig": "MEYCIQDBwWv0e5umtv6ER43x6xPDU73hMHh7sdIEND2PlGPL-QIhAPwhg4LIstaoTyMaQXxSD4LhkQRdF2hgmLOoc7IWl-D-",
+  "pairPayload": "controlify-pair-v1\nq83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA\n6f1c2a9e-4b7d-4c1e-9a52-1d3b7e8f0a21\na3f0c8f2-1111-4c22-8d33-0123456789ab\n9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\n482913",
+  "pairSig": "MEYCIQCx7Ca2ssGIvmPPs53ztN0vpAsbxlUbDT5_4KMZfpTclwIhAMIa8RC7l22L7ZGCkR_KPwQ78h_l2GWm_DhT7RLBI5EE",
+  "shortFingerprint": "9F86-D081-884C"
+}

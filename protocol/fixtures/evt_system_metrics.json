@@ -1,0 +1,1 @@
+{"t":"evt","topic":"system.metrics","seq":42,"d":{"cpuPercent":12.5,"memory":{"usedBytes":8589934592,"totalBytes":34359738368}}}

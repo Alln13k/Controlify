@@ -1,0 +1,1 @@
+{"t":"res","id":"1","ok":true,"r":{"deviceId":"a3f0c8f2-1111-4c22-8d33-0123456789ab","deviceName":"Galaxy Tab S9","capabilities":{"modules":[{"id":"agent","version":1,"methods":["agent.ping","agent.capabilities","sub","unsub"],"topics":[]},{"id":"system","version":1,"methods":["system.info"],"topics":["system.metrics"]}]}}}
