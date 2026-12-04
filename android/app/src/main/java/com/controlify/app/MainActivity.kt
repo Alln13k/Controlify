@@ -1,0 +1,111 @@
+package com.controlify.app
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import java.util.Locale
+
+private val Ink = Color(0xFFF3F4FA)
+private val Muted = Color(0xFFA8B0C7)
+private val Accent = Color(0xFFB4C7F9)
+
+class MainActivity : ComponentActivity() {
+    private lateinit var client: ControlifyClient
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN)
+        client = ControlifyClient(applicationContext)
+        client.reconnectSaved()
+        setContent { ControlifyScreen(client) }
+    }
+    override fun onDestroy() { client.stop(); super.onDestroy() }
+}
+
+@Composable
+private fun ControlifyScreen(client: ControlifyClient) {
+    val state = client.state
+    var code by remember { mutableStateOf("") }
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(client::pair) }
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, surface = Color(0xFF202839))) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF111723), Color(0xFF192337), Color(0xFF111622))))) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 38.dp, vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                Column(Modifier.width(210.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("CONTROLIFY", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+                        Spacer(Modifier.height(48.dp))
+                        Text("Votre espace\nde contrôle", color = Ink, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Light)
+                        Spacer(Modifier.height(16.dp))
+                        Text("Connecté à votre PC,\nen toute simplicité.", color = Muted, lineHeight = 22.sp)
+                    }
+                    Text("RÉSEAU LOCAL  ·  PRIVÉ", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                    Text(if (state.connected) state.name else "Bienvenue", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(5.dp))
+                    Text(state.status, color = if (state.connected) Accent else Muted)
+                    Spacer(Modifier.height(22.dp))
+                    if (state.connected) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            MetricCard("PROCESSEUR", state.cpu?.let { String.format(Locale.getDefault(), "%.1f %%", it) } ?: "Indisponible", "Utilisation actuelle", Modifier.weight(1f))
+                            val memory = if (state.used != null && state.total != null && state.total > 0) String.format(Locale.getDefault(), "%.1f / %.1f Go", state.used / 1073741824.0, state.total / 1073741824.0) else "Indisponible"
+                            MetricCard("MÉMOIRE", memory, "Mémoire physique", Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        state.error?.let { Text(it, color = Color(0xFFFFB4AB)) }
+                        TextButton(onClick = client::forget) { Text("Dissocier cette tablette") }
+                    } else {
+                        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xA72A354A), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(24.dp)) {
+                                Text("Associer votre PC", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Sur le PC, ouvrez Controlify puis affichez le QR code d’association.", color = Muted)
+                                Spacer(Modifier.height(16.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Button(onClick = { scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scannez le code affiché sur votre PC").setBeepEnabled(false).setOrientationLocked(false)) }) { Text("Scanner le QR code") }
+                                    Text("ou coller le lien", color = Muted)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Lien d’association") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                TextButton(onClick = { client.pair(code) }, enabled = code.isNotBlank()) { Text("Associer") }
+                                state.error?.let { Text(it, color = Color(0xFFFFB4AB)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier.height(170.dp), shape = RoundedCornerShape(24.dp), color = Color(0xA72A354A)) {
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Text(value, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Light)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+    }
+}
