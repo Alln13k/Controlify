@@ -86,8 +86,10 @@ public sealed class RequestDispatcher
             case Methods.Ping:
                 return new JsonObject { ["time"] = _time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture) };
             case Methods.PairComplete:
+                EnsureUnauthenticated(session);
                 return Pair(session, request.Params);
             case Methods.AuthDevice:
+                EnsureUnauthenticated(session);
                 return Authenticate(session, request.Params);
         }
 
@@ -115,6 +117,14 @@ public sealed class RequestDispatcher
         var handler = _modules.FindMethod(request.Method)
             ?? throw new ProtocolException(ErrorCodes.UnknownMethod, $"Unknown method '{request.Method}'.");
         return await handler(new MethodContext(session, request.Params), ct).ConfigureAwait(false);
+    }
+
+    private static void EnsureUnauthenticated(Session session)
+    {
+        if (session.IsAuthenticated)
+        {
+            throw new ProtocolException(ErrorCodes.BadRequest, "Session already authenticated.");
+        }
     }
 
     private JsonObject Pair(Session session, JsonObject p)

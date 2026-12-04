@@ -49,12 +49,13 @@ public sealed class AgentCertificate : IDisposable
             }
         }
 
-        var created = Create(agentId, time);
-        File.WriteAllBytes(paths.CertificateFile, protector.Protect(created.Export(X509ContentType.Pkcs12)));
+        var pfxBytes = Create(agentId, time);
+        File.WriteAllBytes(paths.CertificateFile, protector.Protect(pfxBytes));
+        var created = X509CertificateLoader.LoadPkcs12(pfxBytes, password: null, X509KeyStorageFlags.UserKeySet);
         return new AgentCertificate(created);
     }
 
-    private static X509Certificate2 Create(string agentId, TimeProvider time)
+    private static byte[] Create(string agentId, TimeProvider time)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN=Controlify Agent {agentId}", key, HashAlgorithmName.SHA256);
@@ -63,8 +64,8 @@ public sealed class AgentCertificate : IDisposable
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
         var now = time.GetUtcNow();
         using var ephemeral = request.CreateSelfSigned(now.AddDays(-1), now.AddYears(10));
-        // Round-trip through PKCS#12 so the private key is usable by SslStream on every platform.
-        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), password: null, X509KeyStorageFlags.UserKeySet);
+        // Export before importing: Windows makes imported private keys non-exportable by default.
+        return ephemeral.Export(X509ContentType.Pkcs12);
     }
 
     public void Dispose() => Certificate.Dispose();

@@ -166,6 +166,25 @@ public sealed class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Authenticated_session_cannot_consume_a_new_pairing_window()
+    {
+        using var firstDevice = new TestDevice();
+        using var secondDevice = new TestDevice();
+        var firstWindow = _runtime.Pairing.Open();
+        await using var first = await ConnectAsync();
+        Assert.True((bool)(await PairAsync(first, firstDevice, firstWindow.Token))["ok"]!);
+
+        var nextWindow = _runtime.Pairing.Open();
+        var rejected = await PairAsync(first, secondDevice, nextWindow.Token);
+        Assert.Equal(ErrorCodes.BadRequest, (string?)rejected["e"]!["code"]);
+        Assert.Null(_runtime.Devices.Find(secondDevice.Id));
+        Assert.NotNull(_runtime.Pairing.Current);
+
+        await using var second = await ConnectAsync();
+        Assert.True((bool)(await PairAsync(second, secondDevice, nextWindow.Token))["ok"]!);
+    }
+
+    [Fact]
     public async Task New_session_replaces_previous_one()
     {
         using var device = new TestDevice();
