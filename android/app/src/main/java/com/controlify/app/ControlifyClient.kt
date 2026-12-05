@@ -70,6 +70,7 @@ class ControlifyClient(context: Context) {
     fun executeControl(action: String) {
         try {
             check(state.connected) { "Le PC est déconnecté." }
+            check(controlsAvailable) { "Cet agent ne propose pas les raccourcis. Installez la nouvelle version Windows." }
             val ws = checkNotNull(socket) { "Connexion indisponible." }
             controlFeedback = "Commande envoyée…"
             send(ws, "control-${++commandId}", "controls.execute", JSONObject().put("action", action))
@@ -77,6 +78,8 @@ class ControlifyClient(context: Context) {
         catch (e: Exception) { state = state.copy(error = e.message) }
     }
     var controlFeedback by mutableStateOf<String?>(null)
+        private set
+    var controlsAvailable by mutableStateOf(false)
         private set
     fun setAudio(target: String, channel: AudioChannel, volume: Float? = null, mute: Boolean? = null) {
         if (!state.connected || !state.audioAvailable) return
@@ -180,6 +183,8 @@ class ControlifyClient(context: Context) {
                             send(webSocket, "metrics", "sub", JSONObject().put("topic", "system.metrics").put("intervalMs", 1000))
                             val modules = msg.getJSONObject("r").getJSONObject("capabilities").getJSONArray("modules")
                             val hasAudio = (0 until modules.length()).any { modules.getJSONObject(it).optString("id") == "audio" }
+                            val hasControls = (0 until modules.length()).any { modules.getJSONObject(it).optString("id") == "controls" }
+                            post(current) { controlsAvailable = hasControls }
                             post(current) { state = ClientState(status = "Connecté", connected = true, name = pairing.name, audioAvailable = hasAudio) }
                             send(webSocket, "info", "system.info", JSONObject())
                             if (hasAudio) send(webSocket, "audio-sub", "sub", JSONObject().put("topic", "audio.state"))

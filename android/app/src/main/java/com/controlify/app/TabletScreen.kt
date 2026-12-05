@@ -69,6 +69,7 @@ internal fun DeckScreen(client:ControlifyClient) {
     var label by remember {mutableStateOf("")}
     var action by remember {mutableStateOf("copy")}
     PageHeading("Stream Deck", "Vos raccourcis pour l'application au premier plan sur le PC")
+    if(!client.controlsAvailable) Text("Installez le nouvel agent Windows pour exécuter les raccourcis. Vous pouvez préparer vos boutons ici.",color=MaterialTheme.colorScheme.error)
     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         repeat(3) { i -> FilterChip(selected=page==i,onClick={page=i},label={Text("Page ${i+1}")}) }
         FilterChip(selected=edit,onClick={edit=!edit},label={Text(if(edit) "Terminer" else "Configurer")})
@@ -81,8 +82,8 @@ internal fun DeckScreen(client:ControlifyClient) {
                 val defaultAction=deckActions.keys.toList()[slot%deckActions.size]
                 val savedAction=remember(slot,revision) {prefs.getString("action.$slot",defaultAction)!!}
                 val savedLabel=remember(slot,revision) {prefs.getString("label.$slot",deckActions[savedAction]) ?: "Raccourci"}
-                Surface(onClick={if(edit) {selected=slot;label=savedLabel;action=savedAction} else client.executeControl(savedAction)},modifier=Modifier.weight(1f).height(104.dp),shape=RoundedCornerShape(20.dp),color=Studio.Raised,border=BorderStroke(1.dp,Studio.Border)) {
-                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.SpaceBetween) {Text(if(edit) "MODIFIER" else "⌘",color=Studio.Accent,fontSize=12.sp);Text(savedLabel,fontWeight=FontWeight.Medium)}
+                Surface(enabled=edit || client.controlsAvailable,onClick={if(edit) {selected=slot;label=savedLabel;action=savedAction} else client.executeControl(savedAction)},modifier=Modifier.weight(1f).height(104.dp),shape=RoundedCornerShape(18.dp),color=Studio.Surface,shadowElevation=6.dp,border=BorderStroke(1.dp,Studio.Border)) {
+                    Column(Modifier.background(Brush.verticalGradient(listOf(Studio.Accent.copy(alpha=.08f),Color.Transparent))).padding(16.dp),verticalArrangement=Arrangement.SpaceBetween) {Text(if(edit) "MODIFIER" else savedAction.uppercase(),color=Studio.Accent,fontSize=10.sp);Text(savedLabel,fontWeight=FontWeight.Medium)}
                 }
             }
         }
@@ -91,6 +92,15 @@ internal fun DeckScreen(client:ControlifyClient) {
     if(selected>=0) AlertDialog(onDismissRequest={selected=-1},title={Text("Configurer le bouton")},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             OutlinedTextField(label,{label=it.take(32)},label={Text("Nom")})
+            TextButton(onClick={
+                val other=(selected/9)*9+(selected+1)%9
+                val defaultOther=deckActions.keys.toList()[other%deckActions.size]
+                val otherAction=prefs.getString("action.$other",defaultOther)!!
+                val otherLabel=prefs.getString("label.$other",deckActions[otherAction])
+                prefs.edit().putString("action.$other",action).putString("label.$other",label).putString("action.$selected",otherAction).putString("label.$selected",otherLabel).apply()
+                revision++;selected=-1
+            }) {Text("Échanger avec le bouton suivant")}
+            TextButton(onClick={prefs.edit().remove("action.$selected").remove("label.$selected").apply();revision++;selected=-1}) {Text("Réinitialiser ce bouton")}
             deckActions.forEach {(id,name)-> FilterChip(selected=action==id,onClick={action=id},label={Text(name)})}
         }
     },confirmButton={TextButton(onClick={prefs.edit().putString("label.$selected",label.ifBlank{deckActions[action]}).putString("action.$selected",action).apply();revision++;selected=-1}){Text("Enregistrer")}},dismissButton={TextButton(onClick={selected=-1}){Text("Annuler")}})

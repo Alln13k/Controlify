@@ -14,13 +14,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object Studio {
-    val Background = Color(0xFF080A0F)
+    val Background get() = MobileAppearance.palette.canvas
     val Surface = Color(0xFF141B28)
     val Raised = Color(0xFF1C2636)
     val Border = Color.White.copy(alpha = .10f)
     val Ink = Color(0xFFF5F7FB)
     val Muted = Color(0xFF9BA8BA)
-    val Accent = Color(0xFF89C8FF)
+    val Accent get() = MobileAppearance.palette.accent
     val Green = Color(0xFF74C69D)
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 private val sections = listOf("Accueil" to "⌂", "Stream Deck" to "▦", "Audio" to "≋", "Monitoring" to "⌁", "Média" to "♫", "AI Monitor" to "✧", "Nettoyage" to "◇")
@@ -26,32 +27,26 @@ fun TabletScreen(client: ControlifyClient) {
     var page by rememberSaveable { mutableStateOf("Accueil") }
     var confirmForget by remember { mutableStateOf(false) }
     val state=client.state
+    val appearancePrefs=LocalContext.current.getSharedPreferences("appearance",0)
+    LaunchedEffect(Unit) { MobileAppearance.palette=worketPalettes.firstOrNull{it.id==appearancePrefs.getString("palette","graphite")} ?: worketPalettes.first() }
     Column(Modifier.fillMaxSize().background(Studio.Background).drawBehind {
-        drawRect(Brush.radialGradient(listOf(Color(0xFF193A62).copy(alpha=.55f),Color.Transparent),Offset(size.width*.12f,0f),size.width*.65f))
-        drawRect(Brush.radialGradient(listOf(Color(0xFF493577).copy(alpha=.25f),Color.Transparent),Offset(size.width,size.height*.8f),size.width*.55f))
+        drawRect(Brush.radialGradient(listOf(MobileAppearance.palette.glow.copy(alpha=.18f),Color.Transparent),Offset(size.width*.12f,0f),size.width*.65f))
+        drawRect(Brush.radialGradient(listOf(MobileAppearance.palette.cool.copy(alpha=.12f),Color.Transparent),Offset(size.width,size.height*.8f),size.width*.55f))
     }.safeDrawingPadding().padding(horizontal=18.dp,vertical=12.dp)) {
-        Surface(shape=RoundedCornerShape(24.dp),color=Studio.Raised.copy(alpha=.65f),border=BorderStroke(1.dp,Color.White.copy(alpha=.12f)),shadowElevation=16.dp) {
-            Column(Modifier.padding(12.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("◈",color=Studio.Accent,fontSize=24.sp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Controlify",fontWeight=FontWeight.Bold,fontSize=18.sp)
-                    Spacer(Modifier.width(16.dp))
-                    Text(if(state.connected) "● ${state.name}" else state.status,color=if(state.connected) Studio.Green else Studio.Muted,fontSize=12.sp,modifier=Modifier.weight(1f),maxLines=1)
-                    Text(if(state.connected) "Synchronisé" else "Hors connexion",color=Studio.Muted,fontSize=12.sp)
-                    TextButton(onClick={page="Réglages"}) {Text("Réglages")}
+        Surface(shape=RoundedCornerShape(18.dp),color=Studio.Surface.copy(alpha=.88f),border=BorderStroke(1.dp,Studio.Border),shadowElevation=8.dp) {
+            Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal=12.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text("◈",color=Studio.Accent,fontSize=22.sp)
+                Column(Modifier.width(126.dp).padding(horizontal=8.dp)) {
+                    Text("Controlify",fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+                    Text(if(state.connected) "● ${state.name}" else state.status,color=if(state.connected) Studio.Green else Studio.Muted,fontSize=10.sp,maxLines=1)
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    sections.forEach { (name,icon) ->
-                        val color by animateColorAsState(if(page==name) Studio.Accent.copy(alpha=.20f) else Color.Transparent,label="Sélection")
-                        Surface(selected=page==name,onClick={page=name},shape=RoundedCornerShape(14.dp),color=color,border=if(page==name) BorderStroke(1.dp,Studio.Accent.copy(alpha=.35f)) else null) {
-                            Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                                Text(icon,color=if(page==name) Studio.Accent else Studio.Muted,fontSize=20.sp)
-                                Text(name,fontSize=13.sp,color=if(page==name) Studio.Ink else Studio.Muted)
-                            }
-                        }
+                sections.forEach { (name,_) ->
+                    val color by animateColorAsState(if(page==name) Studio.Accent.copy(alpha=.16f) else Color.Transparent,label="Sélection")
+                    Surface(selected=page==name,onClick={page=name},shape=RoundedCornerShape(10.dp),color=color) {
+                        Text(name,Modifier.padding(horizontal=11.dp,vertical=10.dp),fontSize=12.sp,color=if(page==name) Studio.Ink else Studio.Muted)
                     }
                 }
+                TextButton(onClick={page="Réglages"}) {Text("Réglages",fontSize=12.sp)}
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -77,7 +72,7 @@ fun TabletScreen(client: ControlifyClient) {
                                 Spacer(Modifier.height(24.dp)); MediaButtons(client)
                             }
                         }
-                        "AI Monitor" -> Availability("AI Monitor", "Aucune source de sessions IA n'est encore intégrée à cet agent. Les quotas et les tokens ne sont pas collectés.")
+                        "AI Monitor" -> CodexQuotaScreen(client.resources)
                         "Nettoyage" -> {
                             PageHeading("Maintenance", "Stockage et applications gourmandes")
                             ResourceScreen(client.resources)
@@ -85,6 +80,10 @@ fun TabletScreen(client: ControlifyClient) {
                         }
                         else -> {
                             PageHeading("Votre espace", "Connexion et application")
+                            Text("Thèmes Worket",fontSize=20.sp)
+                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                worketPalettes.forEach { palette -> FilterChip(selected=MobileAppearance.palette.id==palette.id,onClick={MobileAppearance.palette=palette;appearancePrefs.edit().putString("palette",palette.id).apply()},label={Text(palette.name)}) }
+                            }
                             StudioPanel(Modifier.fillMaxWidth()) {
                                 Text(state.name,fontSize=24.sp)
                                 Text("Version ${BuildConfig.VERSION_NAME} · réseau local chiffré",color=Studio.Muted)

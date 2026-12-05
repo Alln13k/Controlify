@@ -31,6 +31,7 @@ public static class ResourceSnapshot
         return new JsonObject
         {
             ["drives"] = drives,
+            ["codex"] = CodexUsageSnapshot.Read(),
             ["processes"] = new JsonArray(processes.OrderByDescending(p => p.Memory).Take(12).Select(p => (JsonNode)new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["workingSetBytes"] = p.Memory }).ToArray()),
         };
     }
