@@ -130,6 +130,7 @@ export function App() {
                         {pages
                             .filter(
                                 ([name]) =>
+                                    (!desktop || name === "Accueil") &&
                                     name !== "Réglages" &&
                                     name
                                         .toLowerCase()
@@ -225,7 +226,14 @@ export function App() {
                                     {state.error}
                                 </p>
                             )}
-                            {page === "Réglages" ? (
+                            {desktop && page !== "Réglages" ? (
+                                <Panel title="Agent Windows">
+                                    <p>Controlify est actif. Utilisez votre tablette pour le mixeur audio, le monitoring et les raccourcis.</p>
+                                    <Button onClick={() => command("pair")}>Associer une tablette</Button>
+                                    <Button onClick={() => command("devices")}>Gérer les appareils autorisés</Button>
+                                    <p className="faint">Fermer cette fenêtre laisse le service disponible dans la zone de notification.</p>
+                                </Panel>
+                            ) : page === "Réglages" ? (
                                 <SettingsPage state={state} />
                             ) : page === "Connexion" ||
                               (!state.connected && !desktop) ? (

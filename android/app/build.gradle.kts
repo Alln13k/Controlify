@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.controlify.app"
     compileSdk = 35
-    defaultConfig { applicationId = "com.controlify.app"; minSdk = 26; targetSdk = 35; versionCode = 110; versionName = "1.1.0" }
+    defaultConfig { applicationId = "com.controlify.app"; minSdk = 26; targetSdk = 35; versionCode = 111; versionName = "0.5.1-alpha" }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets["main"].assets.srcDir("../../frontend/dist")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

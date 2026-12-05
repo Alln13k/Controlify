@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
         client = ControlifyClient(applicationContext)
         client.reconnectSaved()
-        setContent { StudioTheme { ControlifyScreen(client) } }
+        setContent { StudioTheme { TabletScreen(client) } }
     }
     override fun onDestroy() { client.stop(); super.onDestroy() }
 }

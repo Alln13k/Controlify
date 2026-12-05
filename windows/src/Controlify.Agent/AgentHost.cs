@@ -45,7 +45,7 @@ internal sealed class AgentHost : IAsyncDisposable
         var runtime = AgentRuntime.Create(new AgentRuntimeOptions
         {
             Paths = paths,
-            Modules = [new SystemModule(new WindowsSystemMetricsProvider()), new AudioModule(new WindowsAudioController())],
+            Modules = [new SystemModule(new WindowsSystemMetricsProvider()), new AudioModule(new WindowsAudioController()), new Platform.RemoteControlsModule()],
             Protector = new DpapiSecretProtector(),
             LoggerFactory = loggerFactory,
             Version = typeof(AgentHost).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
