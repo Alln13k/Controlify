@@ -15,5 +15,9 @@ val worketPalettes=listOf(
     MobilePalette("minuit","Minuit",Color(0xFF000000),Color(0xFF2fd3e6),Color(0xFF0e7f8f),Color(0xFF2a35b0)),
     MobilePalette("cerise","Cerise",Color(0xFF140a0d),Color(0xFFff5d7d),Color(0xFFb0304f),Color(0xFF6a2f58))
 )
-object MobileAppearance { var palette by mutableStateOf(worketPalettes.first()) }
+object MobileAppearance {
+    var palette by mutableStateOf(worketPalettes.first())
+    var light by mutableStateOf(false)
+    val active get()=if(light) worketLightPalettes.first{it.id==palette.id} else palette
+}
 

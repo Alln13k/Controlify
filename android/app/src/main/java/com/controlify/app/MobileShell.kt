@@ -34,7 +34,7 @@ fun TabletScreen(client: ControlifyClient) {
     val updater=remember { AppUpdater(context) }
     val updateScope=rememberCoroutineScope()
     LaunchedEffect(updater) { while(true) {updater.check();delay(6*60*60*1000L)} }
-    LaunchedEffect(Unit) { MobileAppearance.palette=worketPalettes.firstOrNull{it.id==appearancePrefs.getString("palette","graphite")} ?: worketPalettes.first() }
+    LaunchedEffect(Unit) { MobileAppearance.palette=worketPalettes.firstOrNull{it.id==appearancePrefs.getString("palette","graphite")} ?: worketPalettes.first();MobileAppearance.light=appearancePrefs.getBoolean("light",false) }
     Column(Modifier.fillMaxSize().background(Studio.Background).drawBehind {
         drawRect(Brush.radialGradient(listOf(MobileAppearance.palette.glow.copy(alpha=.18f),Color.Transparent),Offset(size.width*.12f,0f),size.width*.65f))
         drawRect(Brush.radialGradient(listOf(MobileAppearance.palette.cool.copy(alpha=.12f),Color.Transparent),Offset(size.width,size.height*.8f),size.width*.55f))
@@ -60,10 +60,11 @@ fun TabletScreen(client: ControlifyClient) {
             TextButton(enabled=!updater.busy,onClick={if(updater.available) updater.install() else updateScope.launch{updater.check()}}) {Text(if(updater.available) "Installer" else "Vérifier les mises à jour",fontSize=12.sp)}
         }
         Spacer(Modifier.height(12.dp))
-        if(!state.connected) { Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) { Box(Modifier.widthIn(max=1000.dp)) { PairingScreen(client) } } }
+        Surface(Modifier.weight(1f).fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=Studio.Surface.copy(alpha=.4f),contentColor=Studio.Ink,border=BorderStroke(1.dp,Studio.Border)) {
+        if(!state.connected) { Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) { Box(Modifier.widthIn(max=1000.dp)) { PairingScreen(client) } } }
         else key(page) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
-                Column(Modifier.widthIn(max=1200.dp).fillMaxWidth().padding(8.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max=1200.dp).fillMaxWidth().padding(24.dp)) {
                     when(page) {
                         "Accueil" -> CommandCenter(client,{page=it})
                         "Stream Deck" -> DeckScreen(client)
@@ -91,9 +92,11 @@ fun TabletScreen(client: ControlifyClient) {
                         else -> {
                             PageHeading("Votre espace", "Connexion et application")
                             Text("Thèmes Worket",fontSize=20.sp)
-                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                worketPalettes.forEach { palette -> FilterChip(selected=MobileAppearance.palette.id==palette.id,onClick={MobileAppearance.palette=palette;appearancePrefs.edit().putString("palette",palette.id).apply()},label={Text(palette.name)}) }
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                listOf(false to "Sombre",true to "Clair").forEach {(light,label)->FilterChip(selected=MobileAppearance.light==light,onClick={MobileAppearance.light=light;appearancePrefs.edit().putBoolean("light",light).apply()},label={Text(label)})}
                             }
+                            WorketThemePicker {palette->MobileAppearance.palette=palette;appearancePrefs.edit().putString("palette",palette.id).apply()}
+                            Spacer(Modifier.height(24.dp))
                             StudioPanel(Modifier.fillMaxWidth()) {
                                 Text(state.name,fontSize=24.sp)
                                 Text("Version ${BuildConfig.VERSION_NAME} · réseau local chiffré",color=Studio.Muted)
@@ -106,6 +109,7 @@ fun TabletScreen(client: ControlifyClient) {
                     Spacer(Modifier.height(24.dp))
                 }
             }
+        }
         }
     }
     if(confirmForget) AlertDialog(onDismissRequest={confirmForget=false},title={Text("Dissocier ce PC ?")},text={Text("Une nouvelle association sera nécessaire pour le reconnecter.")},confirmButton={TextButton(onClick={confirmForget=false;client.forget()}) {Text("Dissocier")}},dismissButton={TextButton(onClick={confirmForget=false}) {Text("Annuler")}})
