@@ -1,4 +1,13 @@
 /* Controlify data surfaces inside Worket's unchanged shell and material system. */
+.shell {
+    height: 100vh;
+    grid-template-rows: minmax(0, 1fr);
+}
+.brand {
+    flex-shrink: 0;
+    min-height: 48px;
+}
+.brand svg { flex-shrink: 0; }
 .search-trigger input {
     width: 100%;
     min-width: 0;

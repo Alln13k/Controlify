@@ -32,6 +32,12 @@ export function FreeBoard({
         initial: Placement;
     } | null>(null);
     useEffect(() => {
+        if (typeof ResizeObserver === "undefined") {
+            const measure = () => setWidth(ref.current?.clientWidth || 0);
+            measure();
+            window.addEventListener("resize", measure);
+            return () => window.removeEventListener("resize", measure);
+        }
         const observer = new ResizeObserver(([entry]) =>
             setWidth(entry.contentRect.width),
         );

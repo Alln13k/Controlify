@@ -22,8 +22,12 @@ export function useResolvedMode(): Mode {
     const mq = window.matchMedia?.(query);
     if (!mq) return;
     const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    if (mq.addEventListener) {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
   }, []);
   const theme = settings?.theme ?? "system";
   if (theme === "system") return systemDark ? "dark" : "light";
