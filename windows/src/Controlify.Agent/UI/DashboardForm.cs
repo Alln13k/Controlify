@@ -1,167 +1,129 @@
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
-using Controlify.Core.Hosting;
-using Controlify.Agent.Platform;
 using Controlify.Modules.Audio;
 using Controlify.Modules.System;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace Controlify.Agent.UI;
 
+/// <summary>Worket's shared React interface; native engines retain all PC privileges.</summary>
 internal sealed class DashboardForm : ControlifyWindow
 {
+    private const string Origin = "https://app.controlify.local/";
     private readonly AgentHost _host;
-    private readonly WindowsSystemMetricsProvider _metrics = new();
+    private readonly WebView2 _view = new() { Dock = DockStyle.Fill };
     private readonly WindowsAudioController _audio = new();
+    private readonly WindowsSystemMetricsProvider _metrics = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
-    private readonly Panel _workspace = new() { Dock = DockStyle.Fill, BackColor = Theme.Background };
-    private readonly Label _title = new() { Dock = DockStyle.Top, Height = 50, Font = Theme.Display(25, FontStyle.Regular), Padding = new Padding(28, 8, 0, 0) };
-    private readonly Label _subtitle = new() { Dock = DockStyle.Top, Height = 36, ForeColor = Theme.TextSecondary, Padding = new Padding(30, 0, 0, 0) };
-    private readonly Label _status = new() { Dock = DockStyle.Right, Width = 260, TextAlign = ContentAlignment.MiddleRight, Padding = new Padding(0, 0, 28, 0), ForeColor = Theme.Success };
-    private readonly Label _notice = new() { Dock = DockStyle.Bottom, Height = 32, ForeColor = Theme.TextSecondary, Padding = new Padding(28, 0, 0, 0) };
-    private readonly SystemCanvas _system = new();
-    private readonly FlowLayoutPanel _mixer = new() { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(28), BackColor = Theme.Background };
-    private readonly Dictionary<string, AudioFader> _faders = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PillButton> _nav = new(StringComparer.Ordinal);
-    private readonly List<string> _activity = [];
-    private int _connected = -1;
-    private string _page = "Accueil";
-    private bool _refreshing;
-    private bool _applying;
+    private bool _ready;
+    private bool _collecting;
+    private int _tick;
+    private JsonObject? _resources;
+    private string? _error;
 
     public DashboardForm(AgentHost host) : base(new Size(1180, 820))
     {
-        _host = host;
-        Text = "Controlify"; MinimumSize = new Size(960, 720); Font = Theme.Body(10);
-        var top = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Theme.BackgroundTop };
-        top.MouseDown += (_, e) => OnMouseDown(e); top.DoubleClick += (_, _) => ToggleMaximized();
-        AddDot(top, Color.FromArgb(240, 98, 91), 24, "Fermer", Close);
-        AddDot(top, Color.FromArgb(241, 190, 70), 54, "Réduire", () => WindowState = FormWindowState.Minimized);
-        AddDot(top, Color.FromArgb(76, 195, 110), 84, "Agrandir ou restaurer", ToggleMaximized);
-        top.Controls.Add(new Label { Text = "◈  CONTROLIFY", Font = Theme.Body(11, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = true, Location = new Point(152, 22) });
-        top.Controls.Add(_status);
-        var sidebar = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 212, Padding = new Padding(16, 25, 16, 12), FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.BackgroundTop };
-        AddGroup(sidebar, "PRINCIPAL");
-        foreach (var (name, icon) in new[] { ("Accueil", "⌂"), ("Audio", "≋"), ("Stream Deck", "▦"), ("Monitoring", "⌁"), ("Média", "▷") }) AddNav(sidebar, name, icon);
-        AddGroup(sidebar, "OUTILS"); AddNav(sidebar, "AI Monitor", "✧"); AddNav(sidebar, "Nettoyage", "◫");
-        AddGroup(sidebar, "APPLICATION"); AddNav(sidebar, "Paramètres", "⚙");
-        var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
-        content.Controls.Add(_workspace); content.Controls.Add(_notice); content.Controls.Add(_subtitle); content.Controls.Add(_title);
-        Controls.Add(content); Controls.Add(sidebar); Controls.Add(top);
+        _host = host; Text = "Controlify"; MinimumSize = new Size(800, 600);
+        Controls.Add(_view);
+        Shown += async (_, _) => await InitializeAsync();
         _timer.Tick += async (_, _) => await RefreshAsync();
-        Shown += async (_, _) => { Navigate("Accueil"); _timer.Start(); await RefreshAsync(); };
     }
-    private void ToggleMaximized()
+    private async Task InitializeAsync()
     {
-        MaximizedBounds = Screen.FromHandle(Handle).WorkingArea;
-        WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
-    }
-    private static void AddDot(Control parent, Color color, int x, string label, Action action)
-    {
-        var button = new WindowDot(color) { Location = new Point(x, 21), AccessibleName = label };
-        button.Click += (_, _) => action(); parent.Controls.Add(button);
-    }
-    private static void AddGroup(Control parent, string text) => parent.Controls.Add(new Label { Text = text, ForeColor = Theme.TextSecondary, Font = Theme.Body(8, FontStyle.Bold), Size = new Size(180, 34), Padding = new Padding(12, 14, 0, 0) });
-    private void AddNav(Control parent, string name, string icon)
-    {
-        var button = new PillButton($"{icon}    {name}") { Size = new Size(180, 42), Margin = new Padding(0, 3, 0, 3), AccessibleName = name };
-        button.Click += (_, _) => Navigate(name); _nav.Add(name, button); parent.Controls.Add(button);
-    }
-    private void Navigate(string page)
-    {
-        _page = page; _title.Text = page == "Accueil" ? _host.Runtime.Info.Name : page;
-        _subtitle.Text = page switch { "Accueil" => "Votre ordinateur. Tout simplement.", "Audio" => "Un mixeur, toutes vos applications.", "Monitoring" => "Les ressources de votre PC, en direct.", "Paramètres" => "Votre espace, vos préférences.", _ => "Ce module n’est pas encore disponible dans cette version." };
-        foreach (var (name, button) in _nav) { button.Style = name == page ? PillStyle.Primary : PillStyle.Secondary; button.Invalidate(); }
-        var old = _workspace.Controls.Cast<Control>().Where(c => c != _system && c != _mixer).ToArray();
-        _workspace.Controls.Clear(); foreach (var child in old) child.Dispose();
-        if (page is "Accueil" or "Monitoring") _workspace.Controls.Add(_system);
-        else if (page == "Audio") _workspace.Controls.Add(_mixer);
-        else if (page == "Paramètres") BuildSettings();
-        else { var panel = PageColumn(); Paragraph(panel, $"{page}\n\nCe module est prévu, mais son fonctionnement n’est pas encore implémenté.\nAucune donnée de démonstration n’est affichée."); ActionButton(panel, "Revenir à l’accueil", () => Navigate("Accueil")); }
-        _notice.Text = "Local · Chiffré · Sans compte";
-    }
-    private FlowLayoutPanel PageColumn()
-    {
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(30, 24, 30, 24), FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Background };
-        _workspace.Controls.Add(panel); return panel;
-    }
-    private static void Paragraph(Control parent, string text) => parent.Controls.Add(new Label { Text = text, ForeColor = Theme.TextSecondary, AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(0, 0, 0, 24), Font = Theme.Body(11) });
-    private static void ActionButton(Control parent, string text, Action action)
-    {
-        var button = new PillButton(text) { Width = 260, Height = 44, Margin = new Padding(0, 0, 0, 12) };
-        button.Click += (_, _) => action(); parent.Controls.Add(button);
-    }
-    private void BuildSettings()
-    {
-        var panel = PageColumn();
-        Paragraph(panel, $"CONTROLIFY {_host.Runtime.Info.Version}\n\nAgent actif sur le port {_host.Server.Port}.\n{string.Join(", ", NetworkAddresses.GetLanIPv4())}\n\nFermer cette fenêtre conserve l’agent dans la zone de notification.");
-        ActionButton(panel, "Associer une tablette", () => TrayContext.Current?.ShowPairing());
-        ActionButton(panel, "Gérer les appareils", () => TrayContext.Current?.ShowDevices());
-        var autostart = new CheckBox { Text = "Lancer avec Windows", Checked = StartupShortcut.IsEnabled, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(0, 14, 0, 24) };
-        autostart.CheckedChanged += (_, _) =>
-        {
-            try { StartupShortcut.Set(autostart.Checked); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or COMException) { _notice.Text = "Démarrage automatique : " + ex.Message; }
-        };
-        panel.Controls.Add(autostart); ActionButton(panel, "Quitter l’agent", () => TrayContext.Current?.ExitThread());
-    }
-    private async Task RefreshAsync()
-    {
-        if (_refreshing || IsDisposed) return; _refreshing = true;
         try
         {
-            var sample = await Task.Run(() => (_metrics.SampleCpuPercent(), _metrics.SampleMemory(), _audio.Snapshot()));
+            var root = ExtractInterface();
+            var profile = Path.Combine(_host.Runtime.Paths.DataDirectory, "WebView");
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
             if (IsDisposed) return;
-            var count = _host.Runtime.Sessions.Active.Count;
-            if (count != _connected) { _connected = count; _activity.Insert(0, $"{DateTime.Now:HH:mm} · {count} tablette(s) connectée(s)"); if (_activity.Count > 4) _activity.RemoveAt(4); }
-            _status.Text = $"● Agent actif · {count} tablette(s)";
-            _system.UpdateValues(sample.Item1, sample.Item2?.UsedBytes, sample.Item2?.TotalBytes,
-                $"{_metrics.CpuName}\n{_metrics.OsName}\n\nGPU et températures : indisponibles\n\nACTIVITÉ DE CETTE SESSION\n{string.Join("\n", _activity)}");
-            UpdateMixer(sample.Item3);
+            await _view.EnsureCoreWebView2Async(environment);
+            var web = _view.CoreWebView2;
+            web.Settings.AreDevToolsEnabled = false; web.Settings.AreDefaultContextMenusEnabled = false;
+            web.Settings.AreHostObjectsAllowed = false; web.Settings.IsStatusBarEnabled = false;
+            web.SetVirtualHostNameToFolderMapping("app.controlify.local", root, CoreWebView2HostResourceAccessKind.DenyCors);
+            web.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Origin, StringComparison.Ordinal)) e.Cancel = true; };
+            web.NewWindowRequested += (_, e) => e.Handled = true;
+            web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            web.WebMessageReceived += async (_, e) => await HandleAsync(e);
+            web.Navigate(Origin + "index.html");
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException) { if (!IsDisposed) _notice.Text = "Collecte indisponible : " + ex.Message; }
-        finally { _refreshing = false; }
-    }
-    private void UpdateMixer(JsonObject data)
-    {
-        var live = new HashSet<string>(StringComparer.Ordinal);
-        void Channel(string target, JsonObject? channel)
+        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or IOException or COMException or InvalidOperationException)
         {
-            if (channel is null) return;
-            var id = channel["id"]?.ToString(); var key = target + ":" + id;
-            live.Add(key);
-            if (!_faders.TryGetValue(key, out var fader))
-            {
-                fader = new AudioFader((volume, mute) => _ = ApplyAudioAsync(target, id, volume, mute));
-                fader.Size = new Size((int)Dp(180), (int)Dp(310));
-                _faders[key] = fader; _mixer.Controls.Add(fader);
-            }
-            fader.UpdateChannel(channel);
+            if (!IsDisposed) Controls.Add(new Label { Text = "L’interface n’a pas pu démarrer. Vérifiez que Microsoft Edge WebView2 Runtime est installé.\n\n" + ex.Message, Dock = DockStyle.Fill, Padding = new Padding(30), ForeColor = Theme.Text });
         }
-        Channel("master", data["master"] as JsonObject); Channel("microphone", data["microphone"] as JsonObject);
-        foreach (var channel in data["sessions"]?.AsArray() ?? []) Channel("session", channel as JsonObject);
-        foreach (var key in _faders.Keys.Where(key => !live.Contains(key)).ToArray()) { _faders[key].Dispose(); _faders.Remove(key); }
-        if (_page == "Audio") _notice.Text = live.Count == 0 ? "Aucun périphérique audio disponible." : "Sortie principale · Microphone · Sessions d’applications · Flèches et espace au clavier";
     }
-    private async Task ApplyAudioAsync(string target, string? id, double? volume, bool? mute)
+    private string ExtractInterface()
     {
-        if (_applying) return; _applying = true;
-        try { await Task.Run(() => _audio.Apply(target, id, volume, mute)); }
-        catch (Exception ex) when (ex is Controlify.Protocol.ProtocolException or COMException) { if (!IsDisposed) _notice.Text = ex.Message; }
-        finally { _applying = false; }
-        await RefreshAsync();
+        var assembly = typeof(DashboardForm).Assembly;
+        var root = Path.Combine(_host.Runtime.Paths.DataDirectory, "interface", assembly.ManifestModule.ModuleVersionId.ToString("N"));
+        Directory.CreateDirectory(root);
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("Controlify.Web.", StringComparison.Ordinal)))
+        {
+            var relative = name["Controlify.Web.".Length..].Replace('\\', '/');
+            var path = Path.GetFullPath(Path.Combine(root, relative));
+            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new IOException("Invalid interface asset path.");
+            if (File.Exists(path)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var input = assembly.GetManifestResourceStream(name)!;
+            using var output = File.Create(path); input.CopyTo(output);
+        }
+        if (!File.Exists(Path.Combine(root, "index.html"))) throw new IOException("Build frontend/ before publishing the Windows agent.");
+        return root;
+    }
+    private async Task HandleAsync(CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!e.Source.StartsWith(Origin, StringComparison.Ordinal)) return;
+        try
+        {
+            var message = JsonNode.Parse(e.WebMessageAsJson)?.AsObject() ?? throw new FormatException();
+            var action = message["action"]?.GetValue<string>(); var p = message["payload"] as JsonObject ?? new();
+            switch (action)
+            {
+                case "ready": _ready = true; SetWindowStyle((bool?)p["nativeControls"] ?? false); _timer.Start(); await RefreshAsync(); break;
+                case "close": Close(); break;
+                case "minimize": WindowState = FormWindowState.Minimized; break;
+                case "maximize": MaximizedBounds = Screen.FromHandle(Handle).WorkingArea; WindowState = (bool?)p["value"] == true ? FormWindowState.Maximized : FormWindowState.Normal; break;
+                case "windowStyle": SetWindowStyle((bool?)p["native"] ?? false); break;
+                case "drag": OnMouseDown(new MouseEventArgs(MouseButtons.Left, 1, 0, 0, 0)); break;
+                case "pair": TrayContext.Current?.ShowPairing(); break;
+                case "devices": TrayContext.Current?.ShowDevices(); break;
+                case "quit": TrayContext.Current?.ExitThread(); break;
+                case "audio":
+                    // Same validation/handler as the authenticated tablet protocol.
+                    var method = _host.Runtime.Modules.FindMethod("audio.set")!;
+                    await Task.Run(async () => await method(new Controlify.Core.Modules.MethodContext(null!, p), CancellationToken.None));
+                    await RefreshAsync(); break;
+            }
+        }
+        catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or InvalidOperationException or Controlify.Protocol.ProtocolException or COMException)
+        { _error = ex.Message; await RefreshAsync(); }
+    }
+    private void SetWindowStyle(bool native) => FormBorderStyle = native ? FormBorderStyle.Sizable : FormBorderStyle.None;
+    private async Task RefreshAsync()
+    {
+        if (!_ready || _collecting || IsDisposed) return; _collecting = true;
+        try
+        {
+            var resourcesDue = _tick++ % 5 == 0;
+            var sample = await Task.Run(() => (_metrics.SampleCpuPercent(), _metrics.SampleMemory(), _audio.Snapshot(), resourcesDue ? ResourceSnapshot.Read() : null));
+            if (IsDisposed || _view.CoreWebView2 is null) return;
+            if (sample.Item4 is not null) _resources = sample.Item4;
+            var state = new JsonObject { ["platform"] = "windows", ["connected"] = true, ["name"] = _host.Runtime.Info.Name, ["status"] = $"Agent actif · {_host.Runtime.Sessions.Active.Count} tablette(s)", ["version"] = _host.Runtime.Info.Version, ["cpu"] = sample.Item1, ["used"] = sample.Item2?.UsedBytes, ["total"] = sample.Item2?.TotalBytes, ["audio"] = sample.Item3, ["resources"] = _resources?.DeepClone(), ["os"] = _metrics.OsName, ["error"] = _error, ["fullscreen"] = WindowState == FormWindowState.Maximized, ["focused"] = ContainsFocus };
+            await _view.CoreWebView2.ExecuteScriptAsync("window.controlifyReceive?.(" + state.ToJsonString() + ");");
+            _error = null;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException) { _error = ex.Message; }
+        finally { _collecting = false; }
     }
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
-        if (m.Msg != 0x84 || WindowState != FormWindowState.Normal) return;
+        if (m.Msg != 0x84 || WindowState != FormWindowState.Normal || FormBorderStyle != FormBorderStyle.None) return;
         var packed = m.LParam.ToInt64(); var p = PointToClient(new Point((short)(packed & 0xffff), (short)((packed >> 16) & 0xffff)));
         var edge = (int)Dp(7); var left = p.X < edge; var right = p.X >= ClientSize.Width - edge; var top = p.Y < edge; var bottom = p.Y >= ClientSize.Height - edge;
         var hit = top && left ? 13 : top && right ? 14 : bottom && left ? 16 : bottom && right ? 17 : left ? 10 : right ? 11 : top ? 12 : bottom ? 15 : 0;
         if (hit != 0) m.Result = hit;
     }
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing) { _timer.Stop(); _timer.Dispose(); _system.Dispose(); _mixer.Dispose(); }
-        base.Dispose(disposing);
-    }
+    protected override void Dispose(bool disposing) { if (disposing) { _timer.Stop(); _timer.Dispose(); } base.Dispose(disposing); }
 }

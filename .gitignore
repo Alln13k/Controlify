@@ -13,6 +13,10 @@ local.properties
 captures/
 .kotlin/
 # OS
+node_modules/
+frontend/dist/
+release-pc/
+graphify-out/
 .DS_Store
 Thumbs.db
 # Local runtime data

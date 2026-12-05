@@ -21,9 +21,17 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\..\frontend\dist\**\*" LogicalName="Controlify.Web.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\branding\exports\controlify.ico" LogicalName="Controlify.ico" />
     <EmbeddedResource Include="..\..\..\branding\exports\controlify-tray.ico" LogicalName="ControlifyTray.ico" />
   </ItemGroup>
+  <Target Name="RemoveUnusedWebViewWpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup>
+  </Target>
+  <Target Name="RequireBuiltInterface" BeforeTargets="PrepareForBuild" Condition="!Exists('..\..\..\frontend\dist\index.html')">
+    <Error Text="Build the shared interface first: cd frontend; npm ci; npm run build" />
+  </Target>
 </Project>
