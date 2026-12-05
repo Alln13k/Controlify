@@ -24,6 +24,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.FirstOrDefault() == "--apply-update") return Platform.AgentUpdater.Apply(args);
         var pair = args.Contains("--pair");
         if (args.Contains("--stop"))
         {

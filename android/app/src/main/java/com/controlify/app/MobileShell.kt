@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val sections = listOf("Accueil" to "⌂", "Stream Deck" to "▦", "Audio" to "≋", "Monitoring" to "⌁", "Média" to "♫", "AI Monitor" to "✧", "Nettoyage" to "◇")
 
@@ -28,6 +30,10 @@ fun TabletScreen(client: ControlifyClient) {
     var confirmForget by remember { mutableStateOf(false) }
     val state=client.state
     val appearancePrefs=LocalContext.current.getSharedPreferences("appearance",0)
+    val context=LocalContext.current.applicationContext
+    val updater=remember { AppUpdater(context) }
+    val updateScope=rememberCoroutineScope()
+    LaunchedEffect(updater) { while(true) {updater.check();delay(6*60*60*1000L)} }
     LaunchedEffect(Unit) { MobileAppearance.palette=worketPalettes.firstOrNull{it.id==appearancePrefs.getString("palette","graphite")} ?: worketPalettes.first() }
     Column(Modifier.fillMaxSize().background(Studio.Background).drawBehind {
         drawRect(Brush.radialGradient(listOf(MobileAppearance.palette.glow.copy(alpha=.18f),Color.Transparent),Offset(size.width*.12f,0f),size.width*.65f))
@@ -49,7 +55,11 @@ fun TabletScreen(client: ControlifyClient) {
                 TextButton(onClick={page="Réglages"}) {Text("Réglages",fontSize=12.sp)}
             }
         }
-        Spacer(Modifier.height(20.dp))
+        if(updater.available || page=="Réglages" || !state.connected) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text(updater.status,color=Studio.Muted,fontSize=11.sp,modifier=Modifier.weight(1f))
+            TextButton(enabled=!updater.busy,onClick={if(updater.available) updater.install() else updateScope.launch{updater.check()}}) {Text(if(updater.available) "Installer" else "Vérifier les mises à jour",fontSize=12.sp)}
+        }
+        Spacer(Modifier.height(12.dp))
         if(!state.connected) { Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) { Box(Modifier.widthIn(max=1000.dp)) { PairingScreen(client) } } }
         else key(page) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {

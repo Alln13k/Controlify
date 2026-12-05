@@ -9,6 +9,7 @@ internal sealed class DashboardForm : Form
 {
     private readonly AgentHost _host;
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(480, 0) };
+    private readonly Label _update = new() { AutoSize = true, MaximumSize = new Size(450, 0) };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 2000 };
     public DashboardForm(AgentHost host)
     {
@@ -22,6 +23,8 @@ internal sealed class DashboardForm : Form
         Controls.Add(layout);
         layout.Controls.Add(new Label { Text = "Controlify Agent", AutoSize = true, Font = new Font("Segoe UI", 20, FontStyle.Bold), Margin = new Padding(0, 0, 0, 14) });
         layout.Controls.Add(_status);
+        layout.Controls.Add(_update);
+        AddButton(layout, "Vérifier et mettre à jour", async () => { if (TrayContext.Current is { } tray) await tray.Updater.CheckAsync(); });
         AddButton(layout, "Associer une tablette", () => TrayContext.Current?.ShowPairing());
         AddButton(layout, "Appareils et autorisations", () => TrayContext.Current?.ShowDevices());
         var startup = new CheckBox { Text = "Démarrer à l'ouverture de session", AutoSize = true, Checked = StartupShortcut.IsEnabled, Margin = new Padding(0, 12, 0, 10) };
@@ -30,7 +33,7 @@ internal sealed class DashboardForm : Form
         AddButton(layout, "Ouvrir les journaux", () => Process.Start(new ProcessStartInfo("explorer.exe", Path.GetDirectoryName(_host.LogFile)!) { UseShellExecute = true }));
         AddButton(layout, "Quitter l'agent", () => TrayContext.Current?.ExitThread());
         layout.Controls.Add(new Label { Text = "Les contrôles du PC sont disponibles sur votre tablette.\nFermer cette fenêtre laisse l'agent actif dans la zone de notification.", AutoSize = true, Margin = new Padding(0, 14, 0, 0), ForeColor = Color.LightSlateGray });
-        _timer.Tick += (_, _) => RefreshStatus();
+        _timer.Tick += (_, _) => { RefreshStatus(); _update.Text = TrayContext.Current?.Updater.Status; };
         Shown += (_, _) => { RefreshStatus(); _timer.Start(); };
     }
     private void RefreshStatus() => _status.Text = $"Serveur local actif · port {_host.Server.Port}\n{_host.Runtime.Sessions.Active.Count} connexion(s) · version {_host.Runtime.Info.Version}\n{string.Join(", ", NetworkAddresses.GetLanIPv4())}";

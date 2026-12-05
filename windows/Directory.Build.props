@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.5.3-alpha</Version>
+    <Version>0.5.4-alpha</Version>
     <Company>Controlify</Company>
     <Product>Controlify</Product>
     <Copyright>© 2026 Controlify</Copyright>

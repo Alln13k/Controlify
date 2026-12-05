@@ -15,6 +15,8 @@ internal sealed class TrayContext : ApplicationContext
     private PairingForm? _pairing;
     private DevicesForm? _devices;
     private DashboardForm? _dashboard;
+    internal AgentUpdater Updater { get; } = new();
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 10000 };
 
     public TrayContext(AgentHost host, bool showTray, bool openPairing)
     {
@@ -22,6 +24,8 @@ internal sealed class TrayContext : ApplicationContext
         Current = this;
         _dispatcher = new Control();
         _ = _dispatcher.Handle;
+        _updateTimer.Tick += async (_, _) => { _updateTimer.Interval = 6 * 60 * 60 * 1000; await Updater.CheckAsync(); };
+        _updateTimer.Start();
 
         if (showTray)
         {
