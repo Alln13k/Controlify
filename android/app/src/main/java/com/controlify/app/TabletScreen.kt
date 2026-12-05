@@ -19,62 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable
-fun TabletScreen(client: ControlifyClient) {
-    var page by remember { mutableStateOf("Audio") }
-    val state = client.state
-    val tabs = listOf("Audio", "Stream Deck", "Monitoring", "Média", "Réglages")
-    Row(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF202632), Studio.Background))).safeDrawingPadding()) {
-        Column(Modifier.width(180.dp).fillMaxHeight().background(Color.White.copy(alpha=.035f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("◈ Controlify", color=Studio.Ink, fontWeight=FontWeight.Bold, fontSize=21.sp)
-            Text("ESPACE DE CONTRÔLE", color=Studio.Muted, fontSize=9.sp, letterSpacing=1.sp)
-            Spacer(Modifier.height(24.dp))
-            tabs.forEach { tab ->
-                Surface(onClick={ page=tab }, color=if(page==tab) Studio.Accent.copy(alpha=.17f) else Color.Transparent, shape=RoundedCornerShape(12.dp)) {
-                    Text(tab, Modifier.fillMaxWidth().padding(14.dp), color=if(page==tab) Studio.Ink else Studio.Muted, fontSize=14.sp)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Text(if(state.connected) "● ${state.name}" else state.status, color=if(state.connected) Studio.Green else Studio.Muted, fontSize=12.sp)
-            Text("Connexion locale chiffrée", color=Studio.Muted, fontSize=10.sp)
-        }
-        val scroll = rememberScrollState()
-        Column(Modifier.weight(1f).fillMaxHeight().then(if(state.connected) Modifier.verticalScroll(scroll) else Modifier).padding(26.dp)) {
-            if (!state.connected) PairingScreen(client)
-            else when(page) {
-                "Audio" -> MixerScreen(client)
-                "Stream Deck" -> DeckScreen(client)
-                "Monitoring" -> {
-                    PageHeading("Votre PC, en direct", "Mesures transmises par Windows")
-                    Text("CPU  ${state.cpu?.let { "%.1f %%".format(it) } ?: "Indisponible"}", fontSize=30.sp)
-                    CpuHistory(state.cpuHistory)
-                    Spacer(Modifier.height(20.dp))
-                    ResourceScreen(client.resources)
-                }
-                "Média" -> {
-                    PageHeading("À l'écoute", "Contrôlez le lecteur multimédia actif sur Windows")
-                    Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                        listOf("previous" to "Précédent", "playPause" to "Lecture / Pause", "next" to "Suivant").forEach { (action,label) ->
-                            Button(onClick={client.executeControl(action)}) { Text(label) }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp)); Text("Le titre et la pochette ne sont pas encore disponibles.", color=Studio.Muted)
-                }
-                else -> {
-                    PageHeading("Votre connexion", state.name)
-                    StudioPanel { Text("Les réglages audio et les raccourcis sont pilotés depuis cette tablette.")
-                        Spacer(Modifier.height(14.dp)); Text("Version ${BuildConfig.VERSION_NAME}", color=Studio.Muted)
-                        TextButton(onClick={client.forget()}) { Text("Dissocier ce PC") }
-                    }
-                }
-            }
-            state.error?.let { Spacer(Modifier.height(16.dp)); Text(it,color=MaterialTheme.colorScheme.error) }
-        }
-    }
-}
 
 @Composable
-private fun MixerScreen(client: ControlifyClient) {
+internal fun MixerScreen(client: ControlifyClient) {
     PageHeading("Mixeur audio", "Un canal par application. Réglages synchronisés avec Windows.")
     val audio=client.state.audio
     if(audio==null) { Text("En attente des périphériques audio…",color=Studio.Muted); return }
@@ -113,7 +60,7 @@ private fun MixerStrip(channel: AudioChannel, category:String, setVolume:(Float)
 
 private val deckActions=linkedMapOf("copy" to "Copier","paste" to "Coller","undo" to "Annuler","save" to "Enregistrer","desktop" to "Bureau","taskView" to "Fenêtres","screenshot" to "Capture","search" to "Rechercher","playPause" to "Lecture / Pause","next" to "Suivant","previous" to "Précédent")
 @Composable
-private fun DeckScreen(client:ControlifyClient) {
+internal fun DeckScreen(client:ControlifyClient) {
     val prefs=LocalContext.current.getSharedPreferences("deck",0)
     var page by remember {mutableIntStateOf(0)}
     var edit by remember {mutableStateOf(false)}

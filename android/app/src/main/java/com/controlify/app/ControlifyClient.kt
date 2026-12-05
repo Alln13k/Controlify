@@ -68,9 +68,16 @@ class ControlifyClient(context: Context) {
         connect(pairing, true)
     }
     fun executeControl(action: String) {
-        try { socket?.let { send(it, "control-${++commandId}", "controls.execute", JSONObject().put("action", action)) } }
+        try {
+            check(state.connected) { "Le PC est déconnecté." }
+            val ws = checkNotNull(socket) { "Connexion indisponible." }
+            controlFeedback = "Commande envoyée…"
+            send(ws, "control-${++commandId}", "controls.execute", JSONObject().put("action", action))
+        }
         catch (e: Exception) { state = state.copy(error = e.message) }
     }
+    var controlFeedback by mutableStateOf<String?>(null)
+        private set
     fun setAudio(target: String, channel: AudioChannel, volume: Float? = null, mute: Boolean? = null) {
         if (!state.connected || !state.audioAvailable) return
         val params = JSONObject().put("target", target)
@@ -187,7 +194,10 @@ class ControlifyClient(context: Context) {
                             val info = msg.getJSONObject("r")
                             post(current) { state = state.copy(os = info.optString("os"), cpuName = if (info.isNull("cpuName")) null else info.optString("cpuName"), cores = info.optInt("logicalCores"), uptime = info.optLong("uptimeSeconds")) }
                         } else if (msg.optString("id").startsWith("control-")) {
-                            post(current) { state = state.copy(error = if (msg.optBoolean("ok")) null else msg.optJSONObject("e")?.optString("msg") ?: "Commande refusée") }
+                            post(current) {
+                                controlFeedback = if (msg.optBoolean("ok")) "Commande acceptée par Windows" else "Commande refusée"
+                                state = state.copy(error = if (msg.optBoolean("ok")) null else msg.optJSONObject("e")?.optString("msg") ?: "Commande refusée")
+                            }
                         } else if (msg.optString("id").startsWith("command-") || msg.optString("id") == "audio-sub") {
                             if (!msg.optBoolean("ok")) post(current) { state = state.copy(error = msg.optJSONObject("e")?.optString("msg") ?: "Commande refusée") }
                             else if (msg.optString("id").startsWith("command-")) {

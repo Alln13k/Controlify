@@ -14,13 +14,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object Studio {
-    val Background = Color(0xFF090B0E)
-    val Surface = Color(0xFF141920)
-    val Raised = Color(0xFF1B222B)
-    val Border = Color(0xFF29313B)
-    val Ink = Color(0xFFF1F3F6)
-    val Muted = Color(0xFF929BA8)
-    val Accent = Color(0xFFB8CBDF)
+    val Background = Color(0xFF080A0F)
+    val Surface = Color(0xFF141B28)
+    val Raised = Color(0xFF1C2636)
+    val Border = Color.White.copy(alpha = .10f)
+    val Ink = Color(0xFFF5F7FB)
+    val Muted = Color(0xFF9BA8BA)
+    val Accent = Color(0xFF89C8FF)
     val Green = Color(0xFF74C69D)
 }
 
@@ -33,8 +33,8 @@ fun StudioTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun StudioPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(24.dp), color = Studio.Surface.copy(alpha = .92f), border = BorderStroke(1.dp, Studio.Border)) {
-        Column(Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .025f), Color.Transparent))).padding(22.dp), content = content)
+    Surface(modifier, shape = RoundedCornerShape(28.dp), color = Studio.Surface.copy(alpha = .82f), shadowElevation = 12.dp, border = BorderStroke(1.dp, Studio.Border)) {
+        Column(Modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = .055f), Color.Transparent, Color(0xFF6983DE).copy(alpha=.035f)))).padding(22.dp), content = content)
     }
 }
 
